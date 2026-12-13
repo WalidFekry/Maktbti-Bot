@@ -10,6 +10,7 @@ export const NOTIFICATION_TOPICS = [
     { key: 'video', label: 'فيديوهات القرآن 🎥' },
     { key: 'photo', label: 'الصور الإسلامية 🖼️' },
     { key: 'tafseer', label: 'آية وتفسير 🌾' },
+    { key: 'quote', label: 'الاقتباس اليومي 💬' },
     { key: 'friday', label: 'سنن الجمعة وسورة الكهف 🕌' },
 ];
 

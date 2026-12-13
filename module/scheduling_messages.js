@@ -9,6 +9,7 @@ import axios from "axios";
 import { sleep, createBroadcastQueue } from "./broadcastUtils.js";
 import { isSubscribed } from "../button/notification_settings.js";
 import { removeDeadChat } from "./database_telegram.js";
+import escapeHtml from "./escapeHtml.js";
 
 const ADMIN_ID = 351688450;
 
@@ -45,10 +46,10 @@ async function sendMediaWithRetry(
   attempt = 1
 ) {
   try {
-    await client.telegram[method](chatId, media, {
-      parse_mode: "HTML",
-      caption,
-    });
+    const extra = method === "sendMessage"
+      ? { parse_mode: "HTML" }
+      : { parse_mode: "HTML", caption };
+    await client.telegram[method](chatId, media, extra);
   } catch (error) {
     const desc = error.response?.description || "";
     const code = error.response?.error_code;
@@ -228,8 +229,9 @@ export default async function scheduling_messages(client) {
     const time_quran = ["3:00 AM"];
     const time_video = ["8:00 AM"];
     const time_friday = ["9:00 AM"];
-    const time_photo = ["12:05 PM", "8:00 PM"];
+    const time_photo = ["12:05 PM"];
     const time_tafseer = ["3:00 PM"];
+    const time_quote = ["8:00 PM"];
 
     const GetAllUsers = await get_database_telegram("all");
     console.log(`⏰ Current Time: ${time} | Users: ${GetAllUsers.length}`);
@@ -497,6 +499,59 @@ else if (time_video.includes(time)) {
           `time_quran`
         );
       });
+    }
+
+    // 💬 الاقتباس اليومي (8:00 PM)
+    else if (time_quote.includes(time)) {
+      console.log("💬 Preparing daily quote from API...");
+      const quoteUsers = GetAllUsers.filter((u) => isSubscribed(u, "quote"));
+      const photos = fs.readJsonSync(
+        path.join(__dirname, "./files/json/photo.json")
+      );
+
+      try {
+        const apiResponse = await axios.get(
+          "https://post.walid-fekry.com/post_quotes.php?mode=random",
+          { timeout: 10000 }
+        );
+
+        const rawTitle = apiResponse.data?.post?.[0]?.title;
+        const title = typeof rawTitle === "string" ? rawTitle.trim() : "";
+
+        if (!title) {
+          throw new Error("No quote title returned from API");
+        }
+
+        const quoteMessage = `${escapeHtml(title)}\n\n#بوت_مكتبتي | @maktbti_bot`;
+
+        await safeBroadcast("time_quote", async () => {
+          await broadcastOptimized(
+            client,
+            quoteUsers,
+            async (user) => {
+              await sendMediaWithRetry(client, user.id, quoteMessage, "sendMessage");
+            },
+            "time_quote"
+          );
+        });
+      } catch (err) {
+        console.error("❌ Quote API failed, falling back to photo:", err.message);
+
+        const randomPhoto = photos[Math.floor(Math.random() * photos.length)];
+
+        await safeBroadcast("time_quote_fallback", async () => {
+          await broadcastOptimized(
+            client,
+            quoteUsers,
+            async (user) => {
+              await sendPhotoWithRetry(client, user.id, {
+                url: randomPhoto?.path || randomPhoto,
+              });
+            },
+            "time_quote_fallback"
+          );
+        });
+      }
     }
     } catch (err) {
       console.error("❌ Scheduled tick error:", err?.message || err);
