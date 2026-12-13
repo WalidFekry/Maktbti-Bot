@@ -1,6 +1,7 @@
 import error_handling from '../module/error_handling.js';
 import get_database_telegram from '../module/get_database_telegram.js';
 import eid_al_adha_generator from '../module/eid_al_adha_generator/index.js';
+import { isBotOwner as checkBotOwner } from '../module/auth.js';
 
 export default async function eid_al_adha(client, config) {
 
@@ -41,8 +42,6 @@ export default async function eid_al_adha(client, config) {
 
     // Function to check if the command is sent by the bot owner
     function isBotOwner(ctx) {
-        const BOT_OWNER_USERNAME = config.BOT_OWNER_USERNAME; // Replace with your bot's username
-        const commandSenderUsername = ctx?.message?.from?.username?.toLowerCase();
-        return Boolean(commandSenderUsername && BOT_OWNER_USERNAME && commandSenderUsername === BOT_OWNER_USERNAME.toLowerCase());
+        return checkBotOwner(ctx, config);
     }
 }

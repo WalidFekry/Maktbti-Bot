@@ -34,6 +34,7 @@ export default async function join_left(client) {
                     `مرحبا ${name_chat} لقد تم تفعيل خدمة إرسال الرسائل بشكل تلقائي \nلتعطيل الخدمة أرسل كلمة تعطيل`;
 
                 await ctx.reply(message);
+                if (sentMessages.size >= 5000) sentMessages.clear();
                 sentMessages.add(id_chat); // إضافة معرف الدردشة للرسائل المرسلة
             }
         } else if (status === 'left' || status === 'kicked') {

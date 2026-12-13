@@ -1,5 +1,6 @@
 import fs from 'fs-extra';
 import path from 'path';
+import crypto from 'node:crypto';
 import getRandomAyah from '../getRandomAyah.js';
 import filterSpan from '../filterSpan.js';
 
@@ -75,7 +76,8 @@ export default async function CrateHtml() {
 </body>
 
 </html>`
-    fs.writeFileSync(path.join(__dirname, './module/tafseerMouaser/index.html'), html);
+    const htmlPath = path.join(__dirname, `./module/tafseerMouaser/.tmp_${crypto.randomBytes(6).toString('hex')}.html`);
+    fs.writeFileSync(htmlPath, html);
 
-    return Ayah
+    return { ...Ayah, htmlPath };
 }

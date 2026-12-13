@@ -12,6 +12,7 @@ import error_handling from './module/error_handling.js';
 import scheduling_messages from './module/scheduling_messages.js';
 import commandAdmin from './commandAdmin.js';
 import inlineQueryHandler from './module/inlineQuery.js';
+import { closeBrowserPool } from './module/browserPool.js';
 
 const __dirname = path.resolve();
 
@@ -46,7 +47,7 @@ async function teleAltaqwaa() {
 
     // جدولة الرسائل
 
-    await scheduling_messages(client);
+    const schedulerInterval = await scheduling_messages(client);
 
     // ابدأ التطبيق
 
@@ -60,9 +61,23 @@ async function teleAltaqwaa() {
         await error_handling(error, client);
     });
 
-    process.once('SIGINT', () => client.stop('SIGINT'));
-    process.once('SIGTERM', () => client.stop('SIGTERM'));
+    const shutdown = async (signal) => {
+        if (schedulerInterval) clearInterval(schedulerInterval);
+        await closeBrowserPool();
+        client.stop(signal);
+    };
+
+    process.once('SIGINT', () => shutdown('SIGINT'));
+    process.once('SIGTERM', () => shutdown('SIGTERM'));
 
 }
 
-await teleAltaqwaa().catch(e => console.log(e));
+process.on('unhandledRejection', (reason) => {
+    console.error('Unhandled Promise Rejection:', reason?.message || reason);
+});
+
+process.on('uncaughtException', (err) => {
+    console.error('Uncaught Exception:', err?.message || err);
+});
+
+await teleAltaqwaa().catch(e => console.error(e?.message || e));

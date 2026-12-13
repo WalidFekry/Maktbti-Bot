@@ -8,9 +8,10 @@ const quran = fs.readJsonSync(path.join(__dirname, './files/json/quran.json'));
 const tafseer = fs.readJsonSync(path.join(__dirname, './files/json/tafseerMouaser.json'));
 
 const tafseerMap = new Map();
-for (const item of tafseer) {
+const tafseerSearchIndex = tafseer.map((item) => {
     tafseerMap.set(`${item.sura_no}:${item.aya_no}`, item);
-}
+    return { item, normalized: normalizeArabic(item.aya_text_emlaey) };
+});
 
 const VERSES_PER_PAGE = 5;
 
@@ -96,9 +97,9 @@ export function searchQuranVerses(queryText, limit = 8) {
     const q = normalizeArabic(queryText);
     if (q.length < 2) return [];
     const results = [];
-    for (const item of tafseer) {
-        if (normalizeArabic(item.aya_text_emlaey).includes(q)) {
-            results.push(item);
+    for (const entry of tafseerSearchIndex) {
+        if (entry.normalized.includes(q)) {
+            results.push(entry.item);
             if (results.length >= limit) break;
         }
     }

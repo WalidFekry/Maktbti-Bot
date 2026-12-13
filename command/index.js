@@ -10,7 +10,7 @@ export default async function command(client, Markup, config) {
         await share(client, Markup);
         await info(client, Markup);
         await eid_al_adha(client, config);
-        await database(client, Markup);
+        await database(client, config);
     } catch (error) {
         console.log(error);
     }

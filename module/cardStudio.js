@@ -1,11 +1,9 @@
 import fs from 'fs-extra';
 import path from 'path';
-import puppeteer from 'puppeteer';
-import getPuppeteerLaunchOptions from './puppeteerConfig.js';
+import { withPage } from './browserPool.js';
 import escapeHtml from './escapeHtml.js';
 
 const __dirname = path.resolve();
-const config = fs.readJSONSync(path.join(__dirname, './config.json'));
 
 function loadFontDataUri(relPath, mime) {
     try {
@@ -65,6 +63,13 @@ const HOUR_MS = 60 * 60 * 1000;
 
 export function checkCardRateLimit(userId) {
     const now = Date.now();
+    if (userRateLimits.size > 2000) {
+        for (const [k, list] of userRateLimits.entries()) {
+            const valid = list.filter((t) => now - t < HOUR_MS);
+            if (!valid.length) userRateLimits.delete(k);
+            else userRateLimits.set(k, valid);
+        }
+    }
     const timestamps = (userRateLimits.get(userId) || []).filter((t) => now - t < HOUR_MS);
     if (timestamps.length >= MAX_CARDS_PER_HOUR) {
         return false;
@@ -179,35 +184,26 @@ body {
 </body>
 </html>`;
 
-    let browser;
-    let page;
     try {
-        browser = await puppeteer.launch(getPuppeteerLaunchOptions(config?.executablePath));
-        page = await browser.newPage();
-        await page.setViewport({ width: 1080, height: 1080, deviceScaleFactor: 1 });
-        await page.setContent(htmlCode, { waitUntil: 'load' });
-        await page.evaluate(() => document.fonts.ready);
+        const buffer = await withPage(async (page) => {
+            await page.setViewport({ width: 1080, height: 1080, deviceScaleFactor: 1 });
+            await page.setContent(htmlCode, { waitUntil: 'load' });
+            await page.evaluate(() => document.fonts.ready);
 
-        const contentHeight = await page.evaluate(() => Math.max(1080, document.body.scrollHeight));
-        if (contentHeight > 1080) {
-            await page.setViewport({ width: 1080, height: contentHeight, deviceScaleFactor: 1 });
-        }
+            const contentHeight = await page.evaluate(() => Math.max(1080, document.body.scrollHeight));
+            if (contentHeight > 1080) {
+                await page.setViewport({ width: 1080, height: contentHeight, deviceScaleFactor: 1 });
+            }
 
-        const buffer = await page.screenshot({
-            type: 'jpeg',
-            quality: 95,
+            return page.screenshot({
+                type: 'jpeg',
+                quality: 95,
+            });
         });
 
         return { success: true, buffer };
     } catch (error) {
         console.error('Error generating Ayah card:', error);
         return { success: false, buffer: null };
-    } finally {
-        if (page) {
-            try { await page.close(); } catch { /* ignore */ }
-        }
-        if (browser) {
-            try { await browser.close(); } catch { /* ignore */ }
-        }
     }
 }

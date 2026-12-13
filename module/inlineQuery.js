@@ -8,6 +8,11 @@ const nawawi = fs.readJsonSync(path.join(__dirname, './files/json/nawawi40.json'
 const namesOfAllah = fs.readJsonSync(path.join(__dirname, './files/json/Names_Of_Allah.json'));
 const hisnmuslim = fs.readJsonSync(path.join(__dirname, './files/json/hisnmuslim.json'));
 
+const tafseerIndex = tafseer.map((item) => ({ item, text: normalizeArabic(`${item.sura_name_ar} ${item.aya_text_emlaey}`) }));
+const nawawiIndex = nawawi.map((item) => ({ item, text: normalizeArabic(`${item.title} ${item.text}`) }));
+const namesIndex = namesOfAllah.map((item) => ({ item, text: normalizeArabic(`${item.name} ${item.text}`) }));
+const hisnIndex = hisnmuslim.map((item) => ({ item, text: normalizeArabic(item.category) }));
+
 export function buildInlineResults(rawQuery) {
     const q = normalizeArabic(rawQuery);
     const results = [];
@@ -59,8 +64,8 @@ export function buildInlineResults(rawQuery) {
 
     // 1) Quran verses
     let ayahCount = 0;
-    for (const item of tafseer) {
-        if (normalizeArabic(`${item.sura_name_ar} ${item.aya_text_emlaey}`).includes(q)) {
+    for (const { item, text } of tafseerIndex) {
+        if (text.includes(q)) {
             results.push({
                 type: 'article',
                 id: `ayah_${item.sura_no}_${item.aya_no}`,
@@ -81,8 +86,8 @@ export function buildInlineResults(rawQuery) {
 
     // 2) 40 Nawawi Hadiths
     let hadithCount = 0;
-    for (const h of nawawi) {
-        if (normalizeArabic(`${h.title} ${h.text}`).includes(q)) {
+    for (const { item: h, text } of nawawiIndex) {
+        if (text.includes(q)) {
             results.push({
                 type: 'article',
                 id: `hadith_${h.id}`,
@@ -102,8 +107,8 @@ export function buildInlineResults(rawQuery) {
 
     // 3) Names of Allah
     let nameCount = 0;
-    for (const n of namesOfAllah) {
-        if (normalizeArabic(`${n.name} ${n.text}`).includes(q)) {
+    for (const { item: n, text } of namesIndex) {
+        if (text.includes(q)) {
             results.push({
                 type: 'article',
                 id: `name_${nameCount}_${n.name}`,
@@ -121,8 +126,8 @@ export function buildInlineResults(rawQuery) {
 
     // 4) Hisn Al-Muslim Adhkar
     let dhikrCount = 0;
-    for (const cat of hisnmuslim) {
-        if (normalizeArabic(cat.category).includes(q) && cat.array?.[0]) {
+    for (const { item: cat, text } of hisnIndex) {
+        if (text.includes(q) && cat.array?.[0]) {
             const first = cat.array[0];
             results.push({
                 type: 'article',

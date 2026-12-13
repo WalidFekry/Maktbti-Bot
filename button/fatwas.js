@@ -3,6 +3,7 @@ import path from 'path';
 import { saveChatFromCtx } from '../module/database_telegram.js';
 import fatwas from '../module/fatwas/index.js';
 import { getFatwaByRef } from '../WizardScene/fatwaSearch.js';
+import escapeHtml from '../module/escapeHtml.js';
 
 
 export default async (client, Markup) => {
@@ -77,10 +78,10 @@ export default async (client, Markup) => {
 
         let message = `<b>فتاوى #ابن_باز رحمه الله</b>\n`;
         message += `#${f.collectionName.split(' ').join('_')}\n\n`;
-        message += `<b>🏷️ ${f.title}</b>\n\n`;
-        message += `<b>س:</b> ${f.question}\n\n`;
-        message += `<b>ج:</b> ${f.answer}`;
-        if (f.link) message += `\n\n🔗 ${f.link}`;
+        message += `<b>🏷️ ${escapeHtml(f.title)}</b>\n\n`;
+        message += `<b>س:</b> ${escapeHtml(f.question)}\n\n`;
+        message += `<b>ج:</b> ${escapeHtml(f.answer)}`;
+        if (f.link) message += `\n\n🔗 ${escapeHtml(f.link)}`;
 
         await ctx.reply(message.slice(0, 4095), {
             parse_mode: 'HTML',

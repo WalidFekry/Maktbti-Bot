@@ -7,6 +7,17 @@ import escapeHtml from '../module/escapeHtml.js';
 const __dirname = path.resolve();
 const activePolls = new Map();
 const MAX_TRACKED_POLLS = 1000;
+const quizCache = new Map();
+const MAX_QUIZ_CACHE = 500;
+
+function cacheQuiz(divID, quizData) {
+    const key = String(divID);
+    if (quizCache.size >= MAX_QUIZ_CACHE) {
+        const oldestKey = quizCache.keys().next().value;
+        quizCache.delete(oldestKey);
+    }
+    quizCache.set(key, quizData);
+}
 
 function trackPoll(pollId, correctOptionId) {
     if (!pollId) return;
@@ -83,6 +94,7 @@ async function sendQuizQuestion(ctx, client, Markup, categoryIndex = null) {
     const correctAnswerIndex = Qimg.answers.findIndex((answer) => answer.t === 1);
     const questionTEXT = `questionTEXT${Qimg.divID}`;
     const questionAUDIO = `questionAUDIO${Qimg.divID}`;
+    cacheQuiz(Qimg.divID, Qimg);
 
     const nextCallback = categoryIndex !== null ? `quiz_cat_${categoryIndex}` : 'question';
     const but_1 = [Markup.button.callback('🔄 سؤال آخر', nextCallback), Markup.button.callback('📂 التصنيفات', 'quiz_categories')];
@@ -122,7 +134,15 @@ async function sendQuizQuestion(ctx, client, Markup, categoryIndex = null) {
         }
     }
 
-    client.action(questionTEXT, async (cbCtx) => {
+    await ctx.reply('◃─────•●•─────▹');
+}
+
+export default async (client, Markup) => {
+    client.action(/^questionTEXT(.+)$/, async (cbCtx) => {
+        const Qimg = quizCache.get(cbCtx.match[1]);
+        if (!Qimg) {
+            return cbCtx.answerCbQuery('⏳ انتهت صلاحية هذا السؤال، اضغط 🔄 لسؤال جديد.').catch(() => {});
+        }
         await cbCtx.answerCbQuery().catch(() => {});
         let message = `<b>${Qimg.question}</b>\n\n`;
         message += Qimg.answers.map((answer, index) => `${index + 1} - ${answer.answer}`).join('\n');
@@ -130,7 +150,11 @@ async function sendQuizQuestion(ctx, client, Markup, categoryIndex = null) {
         await cbCtx.reply(message, { parse_mode: 'HTML' });
     });
 
-    client.action(questionAUDIO, async (cbCtx) => {
+    client.action(/^questionAUDIO(.+)$/, async (cbCtx) => {
+        const Qimg = quizCache.get(cbCtx.match[1]);
+        if (!Qimg) {
+            return cbCtx.answerCbQuery('⏳ انتهت صلاحية هذا السؤال، اضغط 🔄 لسؤال جديد.').catch(() => {});
+        }
         await cbCtx.answerCbQuery().catch(() => {});
         await cbCtx.replyWithAudio(
             { source: path.join(__dirname, Qimg?.questionAudio), filename: 'السؤال' },
@@ -141,11 +165,6 @@ async function sendQuizQuestion(ctx, client, Markup, categoryIndex = null) {
             { parse_mode: 'HTML', caption: `<b>${Qimg.correctAnswer.answer}</b>` }
         );
     });
-
-    await ctx.reply('◃─────•●•─────▹');
-}
-
-export default async (client, Markup) => {
     client.on('poll_answer', async (ctx) => {
         try {
             const pollAnswer = ctx.update?.poll_answer;

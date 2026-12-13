@@ -2,6 +2,7 @@
 import error_handling from "./module/error_handling.js";
 import get_database_telegram from "./module/get_database_telegram.js";
 import { sleep, createBroadcastQueue } from "./module/broadcastUtils.js";
+import { isBotOwner as checkBotOwner } from "./module/auth.js";
 
 // ✅ Retry
 async function sendWithRetry(client, method, chatId, payload, attempt = 1) {
@@ -130,8 +131,7 @@ function extractMedia(ctx, type) {
 export default async function commandAdmin(client, config) {
   const VALID_USER_TYPES = ["all", "private", "group", "supergroup", "channel"];
 
-  const isBotOwner = (ctx) =>
-    ctx.message.from.username?.toLowerCase() === config.BOT_OWNER_USERNAME.toLowerCase();
+  const isBotOwner = (ctx) => checkBotOwner(ctx, config);
 
   async function getUsers(type) {
     return await get_database_telegram(type);

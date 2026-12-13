@@ -1,36 +1,26 @@
-import { launch } from 'puppeteer';
-import path from 'path';
 import fs from 'fs-extra';
 import CrateHtml from './CrateHtml.js';
-import getPuppeteerLaunchOptions from '../puppeteerConfig.js';
+import { withPage } from '../browserPool.js';
 
-// الدالة للحصول على التفسير الميسر
 export default async function tafseermouaser(filename) {
-
-    let browser;
-
+    let Html;
     try {
-        // إنشاء صفحة HTML
-        let Html = await CrateHtml();
-        let __dirname = path.resolve();
-        let config = fs.readJSONSync(path.join(__dirname, './config.json'));
-        const launchOptions = getPuppeteerLaunchOptions(config?.executablePath, ['--start-maximized']);
-        // إطلاق المتصفح
-        browser = await launch(launchOptions);
-        let page = await browser.newPage();
-        await page.setViewport({ width: 700, height: 0 });
-        // انتقال إلى صفحة HTML المحلية
-        await page.goto(`file://${path.join(__dirname, './module/tafseerMouaser/index.html')}`, {
-            waitUntil: 'networkidle0',
-            timeout: 600000
+        Html = await CrateHtml();
+
+        const buffer = await withPage(async (page) => {
+            await page.setViewport({ width: 700, height: 100 });
+            await page.goto(`file://${Html.htmlPath}`, {
+                waitUntil: 'networkidle0',
+                timeout: 60000,
+            });
+            const opts = { fullPage: true, type: 'jpeg', quality: 100 };
+            if (filename) opts.path = filename;
+            return page.screenshot(opts);
         });
-        // التقاط صورة للصفحة بالكامل
-        let buffer = await page.screenshot({ path: filename, fullPage: true, quality: 100 });
-        await page.setCacheEnabled(true);
 
         return {
-            buffer: buffer,
-            filename: filename,
+            buffer,
+            filename,
             suraID: Html?.suraID,
             sura: Html?.sura,
             suraEn: Html?.suraEn,
@@ -42,19 +32,14 @@ export default async function tafseermouaser(filename) {
             words: Html?.words,
             letters: Html?.letters,
             descent: Html?.descent,
-            tafseer: Html?.tafseer
-        }
-
+            tafseer: Html?.tafseer,
+        };
     } catch (error) {
-
         console.log(error);
         return undefined;
-
     } finally {
-
-        if (browser) {
-            try { await browser.close(); } catch { /* ignore */ }
+        if (Html?.htmlPath) {
+            fs.remove(Html.htmlPath).catch(() => {});
         }
     }
-
 }

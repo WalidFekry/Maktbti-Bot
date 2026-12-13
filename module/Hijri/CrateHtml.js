@@ -1,7 +1,10 @@
 import fs from "fs-extra";
 import path from 'path';
+import crypto from 'node:crypto';
 import moment_hijri from 'moment-hijri';
 import filterSpan from '../filterSpan.js';
+
+const albitaqat = fs.readJsonSync(path.join(path.resolve(), './files/json/albitaqat.json'));
 
 /**
  * القائمة CrateHtml هي وظيفة لإنشاء صفحة HTML تحتوي على تفاصيل التاريخ الهجري ومحتوى عشوائي.
@@ -25,7 +28,6 @@ export default async function CrateHtml() {
     let Hijri = moment_hijri().locale('ar-SA').format('iMMMM iYYYY');
     let Hijri_Number = moment_hijri().locale('ar-SA').format('iD');
     let Gregorian = moment_hijri().locale('en').format('YYYY/M/D');
-    let albitaqat = fs.readJsonSync('./files/json/albitaqat.json');
     let random = albitaqat[Math.floor(Math.random() * albitaqat.length)];
     let randomArr = Arr[Math.floor(Math.random() * Arr.length)];
     let title = getTitle(randomArr);
@@ -96,9 +98,11 @@ export default async function CrateHtml() {
 
 </html>`;
 
-    fs.writeFileSync(path.join(__dirname, './module/Hijri/index.html'), html);
+    const htmlPath = path.join(__dirname, `./module/Hijri/.tmp_${crypto.randomBytes(6).toString('hex')}.html`);
+    fs.writeFileSync(htmlPath, html);
 
     return {
+        htmlPath,
         today: today,
         todayEn: todayEn,
         Hijri: moment_hijri().locale('ar-SA').format('iYYYY/iM/iD'),

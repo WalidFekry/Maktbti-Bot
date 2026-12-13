@@ -1,4 +1,5 @@
 import get_database_telegram from '../module/get_database_telegram.js';
+import { isBotOwner } from '../module/auth.js';
 
 function chunkArray(array, chunkSize) {
     const chunks = [];
@@ -8,9 +9,11 @@ function chunkArray(array, chunkSize) {
     return chunks;
 }
 
-export default async function database(client) {
+export default async function database(client, config) {
     function registerDbCommand(commandName, type, header) {
         client.command(commandName, async (ctx) => {
+            if (!isBotOwner(ctx, config)) return;
+
             const users = await get_database_telegram(type);
             const chunks = users.length <= 30 ? [users] : chunkArray(users, 30);
 

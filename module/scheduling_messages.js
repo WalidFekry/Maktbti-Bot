@@ -204,8 +204,15 @@ const safeBroadcast = createBroadcastQueue();
 
 // ✅ الجدولة الأساسية
 export default async function scheduling_messages(client) {
-  setInterval(async () => {
+  let lastMinuteKey = "";
+
+  return setInterval(async () => {
+    try {
     const __dirname = path.resolve();
+    const minuteKey = moment().locale("en-EN").format("YYYY-MM-DD HH:mm");
+    if (minuteKey === lastMinuteKey) return;
+    lastMinuteKey = minuteKey;
+
     const time = moment().locale("en-EN").format("LT");
 
     const time_Hijri = ["12:05 AM"];
@@ -481,6 +488,9 @@ else if (time_video.includes(time)) {
           `time_quran`
         );
       });
+    }
+    } catch (err) {
+      console.error("❌ Scheduled tick error:", err?.message || err);
     }
   }, 60000);
 }
