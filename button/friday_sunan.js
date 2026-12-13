@@ -1,6 +1,7 @@
 import fs from 'fs-extra';
 import path from 'path';
 import { saveChatFromCtx } from '../module/database_telegram.js';
+import { readChatRecord } from '../module/userPrefs.js';
 
 const mp3quran = fs.readJsonSync(path.join(path.resolve(), './files/json/mp3quran.json'));
 
@@ -9,8 +10,11 @@ export default async function fridaySunanButton(client, Markup) {
         await ctx.answerCbQuery().catch(() => {});
         await saveChatFromCtx(ctx, client);
 
-        const randomReader = mp3quran[Math.floor(Math.random() * mp3quran.length)];
-        const kahf = randomReader?.audio?.find((a) => String(a.id) === '18');
+        const record = readChatRecord(ctx?.chat?.id);
+        const preferredId = record?.favorites?.readerId;
+        const preferredReader = preferredId ? mp3quran.find((r) => Number(r.id) === Number(preferredId)) : null;
+        const selectedReader = preferredReader || mp3quran[Math.floor(Math.random() * mp3quran.length)];
+        const kahf = selectedReader?.audio?.find((a) => String(a.id) === '18');
 
         let message =
             '🕌 <b>سنن يوم الجمعة وسورة الكهف</b>\n\n' +
@@ -20,7 +24,7 @@ export default async function fridaySunanButton(client, Markup) {
             '4️⃣ <b>تحرّي ساعة الاستجابة</b> آخر ساعة بعد العصر قبل المغرب.\n';
 
         if (kahf?.link) {
-            message += `\n🎧 <b>تلاوة سورة الكهف</b> بصوت القارئ ${randomReader.name}:\n${kahf.link}`;
+            message += `\n🎧 <b>تلاوة سورة الكهف</b> بصوت القارئ ${selectedReader.name}${preferredReader ? ' (قارئك المفضل ⭐)' : ''}:\n${kahf.link}`;
         }
 
         const keyboard = Markup.inlineKeyboard([

@@ -99,7 +99,10 @@ async function sendQuizQuestion(ctx, client, Markup, categoryIndex = null) {
     const nextCallback = categoryIndex !== null ? `quiz_cat_${categoryIndex}` : 'question';
     const but_1 = [Markup.button.callback('🔄 سؤال آخر', nextCallback), Markup.button.callback('📂 التصنيفات', 'quiz_categories')];
     const but_2 = [Markup.button.callback('صوت 🔊', questionAUDIO), Markup.button.callback('نص 📝', questionTEXT)];
-    const but_3 = [Markup.button.callback('🏆 لوحة المتصدرين', 'quiz_leaderboard')];
+    const but_3 = [
+        Markup.button.callback('🏆 لوحة المتصدرين', 'quiz_leaderboard'),
+        Markup.button.callback('⚔️ تحدَّ صديقك', 'quiz_challenge_link'),
+    ];
     const but_4 = [Markup.button.callback('الرجوع للقائمة الرئيسية 🏠', 'start')];
     const button = Markup.inlineKeyboard([but_1, but_2, but_3, but_4]);
 
@@ -238,9 +241,30 @@ export default async (client, Markup) => {
 
         const keyboard = Markup.inlineKeyboard([
             [Markup.button.callback('⁉️ ابدأ سؤالاً جديداً', 'question'), Markup.button.callback('📂 التصنيفات', 'quiz_categories')],
+            [Markup.button.callback('⚔️ تحدَّ صديقك برابط', 'quiz_challenge_link')],
             [Markup.button.callback('الرجوع للقائمة الرئيسية 🏠', 'start')],
         ]);
 
         await ctx.reply(message, { parse_mode: 'HTML', reply_markup: keyboard.reply_markup });
+    });
+
+    client.action('quiz_challenge_link', async (ctx) => {
+        await ctx.answerCbQuery().catch(() => {});
+        const userId = ctx?.from?.id;
+        let score = 0;
+        if (userId && /^-?\d+$/.test(String(userId))) {
+            const dbPath = path.join(__dirname, `./database/${userId}.json`);
+            if (fs.existsSync(dbPath)) {
+                score = fs.readJsonSync(dbPath)?.quizStats?.score || 0;
+            }
+        }
+        const botUser = ctx?.botInfo?.username || 'maktbti_bot';
+        const link = `https://t.me/${botUser}?start=quiz_${score}`;
+        await ctx.reply(
+            `⚔️ <b>رابط التحدي الخاص بك جاهز!</b>\n\n` +
+            `رصيدك الحالي: <b>${score}</b> نقطة 🏆\n` +
+            `شارك هذا الرابط مع أصدقائك ليتحدوك في المسابقات الدينية:\n\n${link}`,
+            { parse_mode: 'HTML', disable_web_page_preview: true }
+        );
     });
 };

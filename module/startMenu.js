@@ -17,6 +17,7 @@ export default function createStartKeyboard(Markup) {
         [Markup.button.callback('فيديو 🎥', 'video'), Markup.button.callback('صور 🖼️', 'photo')],
         [Markup.button.callback('اسئلة دينية ⁉️', 'question'), Markup.button.callback('سنن الجمعة 🕌', 'friday_sunan')],
         [Markup.button.callback('حاسبة الزكاة 💰', 'zakat'), Markup.button.callback('مفضلتي ⭐', 'favorites')],
+        [Markup.button.callback('مقاصد السور 📌', 'surah_overview'), Markup.button.callback('المهمة اليومية 🎯', 'daily_mission')],
         [Markup.button.callback('إعدادات الإشعارات ⚙️', 'notification_settings'), Markup.button.callback('معلومات حول البوت ℹ️', 'info')],
         [Markup.button.callback('مشاركة البوت 🔃', 'share')],
     ]);

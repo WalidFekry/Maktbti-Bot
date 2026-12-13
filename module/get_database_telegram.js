@@ -14,7 +14,7 @@ export default async function get_database_telegram(type) {
     const result = [];
 
     for (const file of databaseFiles) {
-        if (!file.endsWith('.json')) continue;
+        if (!file.endsWith('.json') || file.startsWith('_')) continue;
         try {
             const chatJson = fs.readJsonSync(path.join(databasePath, file));
             if (chatJson?.type === type || type === 'all') {
@@ -26,6 +26,8 @@ export default async function get_database_telegram(type) {
                     status: chatJson?.status,
                     evenPost: chatJson?.evenPost,
                     subscriptions: chatJson?.subscriptions,
+                    frequency: chatJson?.frequency,
+                    khatma: chatJson?.khatma,
                     permissions: chatJson?.permissions
                 });
             }

@@ -10,6 +10,8 @@ import { sleep, createBroadcastQueue } from "./broadcastUtils.js";
 import { isSubscribed } from "../button/notification_settings.js";
 import { removeDeadChat } from "./database_telegram.js";
 import escapeHtml from "./escapeHtml.js";
+import { nextRotatedIndex, claimSeasonKey } from "./schedulerState.js";
+import { getTodaySeasonalCampaign } from "./seasonalCampaigns.js";
 
 const ADMIN_ID = 351688450;
 
@@ -43,12 +45,14 @@ async function sendMediaWithRetry(
   media,
   method,
   caption,
-  attempt = 1
+  attempt = 1,
+  replyMarkup = undefined
 ) {
   try {
     const extra = method === "sendMessage"
       ? { parse_mode: "HTML" }
       : { parse_mode: "HTML", caption };
+    if (replyMarkup) extra.reply_markup = replyMarkup;
     await client.telegram[method](chatId, media, extra);
   } catch (error) {
     const desc = error.response?.description || "";
@@ -65,7 +69,8 @@ async function sendMediaWithRetry(
         media,
         method,
         caption,
-        attempt + 1
+        attempt + 1,
+        replyMarkup
       );
     }
 
@@ -79,7 +84,8 @@ async function sendMediaWithRetry(
         media,
         method,
         caption,
-        attempt + 1
+        attempt + 1,
+        replyMarkup
       );
     }
 
@@ -109,14 +115,14 @@ async function sendMediaWithRetry(
   await sleep(300);
 }
 
-const sendPhotoWithRetry = (client, id, photo, caption) =>
-  sendMediaWithRetry(client, id, photo, "sendPhoto", caption);
+const sendPhotoWithRetry = (client, id, photo, caption, replyMarkup) =>
+  sendMediaWithRetry(client, id, photo, "sendPhoto", caption, 1, replyMarkup);
 
-const sendVideoWithRetry = (client, id, video, caption) =>
-  sendMediaWithRetry(client, id, video, "sendVideo", caption);
+const sendVideoWithRetry = (client, id, video, caption, replyMarkup) =>
+  sendMediaWithRetry(client, id, video, "sendVideo", caption, 1, replyMarkup);
 
-const sendAudioWithRetry = (client, id, audio, caption) =>
-  sendMediaWithRetry(client, id, audio, "sendAudio", caption);
+const sendAudioWithRetry = (client, id, audio, caption, replyMarkup) =>
+  sendMediaWithRetry(client, id, audio, "sendAudio", caption, 1, replyMarkup);
 
 // ✅ نظام الإرسال المجمع المحسّن
 async function broadcastOptimized(client, users, fn, label = "event") {
@@ -227,10 +233,17 @@ export default async function scheduling_messages(client) {
 
     const time_Hijri = ["12:05 AM"];
     const time_quran = ["3:00 AM"];
+    const time_adhkar_morning = ["6:30 AM"];
     const time_video = ["8:00 AM"];
     const time_friday = ["9:00 AM"];
+    const time_seasonal = ["10:00 AM"];
+    const time_hadith = ["10:30 AM"];
     const time_photo = ["12:05 PM"];
     const time_tafseer = ["3:00 PM"];
+    const time_friday_maghrib = ["4:30 PM"];
+    const time_adhkar_evening = ["5:00 PM"];
+    const time_story = ["6:30 PM"];
+    const time_khatma = ["7:00 PM"];
     const time_quote = ["8:00 PM"];
 
     const GetAllUsers = await get_database_telegram("all");
@@ -255,32 +268,208 @@ export default async function scheduling_messages(client) {
         fridayMessage += `\n🎧 <b>استمع لسورة الكهف</b> بصوت القارئ ${randomReader.name}:\n${kahf.link}`;
       }
 
+      const fridayMarkup = {
+        inline_keyboard: [[{ text: "📖 قراءة سورة الكهف", callback_data: "qread_p_18_1" }]],
+      };
+
       await safeBroadcast("time_friday", async () => {
         await broadcastOptimized(
           client,
           fridayUsers,
           async (user) => {
-            await sendMediaWithRetry(client, user.id, fridayMessage, "sendMessage");
+            await sendMediaWithRetry(client, user.id, fridayMessage, "sendMessage", undefined, 1, fridayMarkup);
           },
           "time_friday"
         );
       });
     }
 
-    // 📷 الصور (عشوائي)
+    // 🌇 تذكير ساعة الاستجابة قبل مغرب الجمعة (4:30 PM)
+    if (moment().day() === 5 && time_friday_maghrib.includes(time)) {
+      const fridayUsers = GetAllUsers.filter((u) => isSubscribed(u, "friday"));
+      const msg =
+        "🌇 <b>تذكير بساعة الاستجابة يوم الجمعة</b>\n\n" +
+        "نحن الآن في آخر ساعات يوم الجمعة قبل المغرب — ساعة لا يوافقها عبد مسلم يسأل الله شيئاً إلا أعطاه إياه.\n" +
+        "ارفع يديك بالدعاء لنفسك وأهلك والمسلمين 🌿\n\n#بوت_مكتبتي | @maktbti_bot";
+      const markup = {
+        inline_keyboard: [[{ text: "🤲 أدعية مأثورة", callback_data: "duas_mood" }]],
+      };
+      await safeBroadcast("time_friday_maghrib", async () => {
+        await broadcastOptimized(
+          client,
+          fridayUsers,
+          async (user) => {
+            await sendMediaWithRetry(client, user.id, msg, "sendMessage", undefined, 1, markup);
+          },
+          "time_friday_maghrib"
+        );
+      });
+    }
+
+    // ☀️ أذكار الصباح (6:30 AM)
+    if (time_adhkar_morning.includes(time)) {
+      const adhkarUsers = GetAllUsers.filter((u) => isSubscribed(u, "adhkar"));
+      const msg =
+        "☀️ <b>صباح الخير بذكر الله</b>\n\n" +
+        "لا تنسَ حصنك اليومي من <b>أذكار الصباح</b>؛ ابدأ الآن بالعدّاد التفاعلي بضغطة واحدة 🌿";
+      const markup = {
+        inline_keyboard: [[{ text: "☀️ ابدأ أذكار الصباح بالعدّاد", callback_data: "adhkar_set_1" }]],
+      };
+      await safeBroadcast("time_adhkar_morning", async () => {
+        await broadcastOptimized(
+          client,
+          adhkarUsers,
+          async (user) => {
+            await sendMediaWithRetry(client, user.id, msg, "sendMessage", undefined, 1, markup);
+          },
+          "time_adhkar_morning"
+        );
+      });
+    }
+
+    // 🌙 أذكار المساء (5:00 PM)
+    if (time_adhkar_evening.includes(time)) {
+      const adhkarUsers = GetAllUsers.filter((u) => isSubscribed(u, "adhkar"));
+      const msg =
+        "🌙 <b>مساء الطمأنينة بذكر الله</b>\n\n" +
+        "حان وقت <b>أذكار المساء</b>؛ اقرأها الآن بسهولة مع العدّاد التفاعلي 🌿";
+      const markup = {
+        inline_keyboard: [[{ text: "🌙 ابدأ أذكار المساء بالعدّاد", callback_data: "adhkar_set_1" }]],
+      };
+      await safeBroadcast("time_adhkar_evening", async () => {
+        await broadcastOptimized(
+          client,
+          adhkarUsers,
+          async (user) => {
+            await sendMediaWithRetry(client, user.id, msg, "sendMessage", undefined, 1, markup);
+          },
+          "time_adhkar_evening"
+        );
+      });
+    }
+
+    // 🌙 حملات المواسم والمناسبات الإسلامية التلقائية (10:00 AM)
+    if (time_seasonal.includes(time)) {
+      const campaign = getTodaySeasonalCampaign();
+      if (campaign && claimSeasonKey(campaign.key)) {
+        const seasonalUsers = GetAllUsers.filter((u) => isSubscribed(u, "seasonal"));
+        const markup = {
+          inline_keyboard: [[{ text: "🎉 بطاقات التهنئة والمناسبات", callback_data: "greeting_cards" }]],
+        };
+        await safeBroadcast(`seasonal_${campaign.key}`, async () => {
+          await broadcastOptimized(
+            client,
+            seasonalUsers,
+            async (user) => {
+              await sendMediaWithRetry(client, user.id, campaign.message, "sendMessage", undefined, 1, markup);
+            },
+            `seasonal_${campaign.key}`
+          );
+        });
+      }
+    }
+
+    // 📜 حديث يومي من الأربعين النووية بدون تكرار (10:30 AM)
+    if (time_hadith.includes(time)) {
+      const hadithUsers = GetAllUsers.filter((u) => isSubscribed(u, "hadith"));
+      const nawawi = fs.readJsonSync(path.join(__dirname, "./files/json/nawawi40.json"));
+      const idx = nextRotatedIndex("hadith", nawawi.length);
+      const h = nawawi[idx];
+      if (h) {
+        const msg =
+          `<b>📜 حديث اليوم – الأربعون النووية (${h.id}/${nawawi.length})</b>\n` +
+          `<b>🏷️ ${h.title}</b>\n\n` +
+          `عن ${h.narrator}: «${h.text}»\n\n` +
+          `📚 <b>المصدر:</b> ${h.source}\n` +
+          `💡 <b>الفائدة:</b> ${h.benefit}\n\n#بوت_مكتبتي | @maktbti_bot`;
+        const markup = {
+          inline_keyboard: [
+            [
+              { text: "⭐ حفظ في المفضلة", callback_data: `fav_hadith_${h.id}` },
+              { text: "📜 الحديث التالي", callback_data: `hadith_id_${h.id < nawawi.length ? h.id + 1 : 1}` },
+            ],
+          ],
+        };
+        await safeBroadcast("time_hadith", async () => {
+          await broadcastOptimized(
+            client,
+            hadithUsers,
+            async (user) => {
+              await sendMediaWithRetry(client, user.id, msg, "sendMessage", undefined, 1, markup);
+            },
+            "time_hadith"
+          );
+        });
+      }
+    }
+
+    // 📚 قصة وعبرة يومية بدون تكرار (6:30 PM)
+    if (time_story.includes(time)) {
+      const storyUsers = GetAllUsers.filter((u) => isSubscribed(u, "story"));
+      const stories = fs.readJsonSync(path.join(__dirname, "./files/json/stories.json"));
+      const idx = nextRotatedIndex("story", stories.length);
+      const s = stories[idx];
+      if (s) {
+        const msg =
+          `<b>📚 قصة وعبرة (${s.category})</b>\n` +
+          `<b>🏷️ ${s.title}</b>\n\n` +
+          `${s.body}\n\n` +
+          `💡 <b>العبرة المستفادة:</b>\n${s.lesson}\n\n#بوت_مكتبتي | @maktbti_bot`;
+        const markup = {
+          inline_keyboard: [[{ text: "📚 تصفح المزيد من القصص", callback_data: "stories_list" }]],
+        };
+        await safeBroadcast("time_story", async () => {
+          await broadcastOptimized(
+            client,
+            storyUsers,
+            async (user) => {
+              await sendMediaWithRetry(client, user.id, msg, "sendMessage", undefined, 1, markup);
+            },
+            "time_story"
+          );
+        });
+      }
+    }
+
+    // 🎯 تذكير ورد ختمة القرآن (7:00 PM - للمشتركين في الختمة فقط)
+    if (time_khatma.includes(time)) {
+      const khatmaUsers = GetAllUsers.filter(
+        (u) => u?.khatma && isSubscribed(u, "khatma_reminder")
+      );
+      if (khatmaUsers.length > 0) {
+        const msg =
+          "🎯 <b>تذكير بورد ختمة القرآن اليومي</b>\n\n" +
+          "لا تجعل يومك يمضي دون قراءة وردك من كتاب الله؛ خطوات قليلة كل يوم تصنع ختمة كاملة 🌿";
+        const markup = {
+          inline_keyboard: [[{ text: "📖 متابعة ورد اليوم", callback_data: "khatma" }]],
+        };
+        await safeBroadcast("time_khatma", async () => {
+          await broadcastOptimized(
+            client,
+            khatmaUsers,
+            async (user) => {
+              await sendMediaWithRetry(client, user.id, msg, "sendMessage", undefined, 1, markup);
+            },
+            "time_khatma"
+          );
+        });
+      }
+    }
+
+    // 📷 الصور (تدوير بدون تكرار)
     if (time_photo.includes(time)) {
       console.log("🖼️ Starting photo broadcast...");
       const photoUsers = GetAllUsers.filter((u) => isSubscribed(u, "photo"));
       const photos = fs.readJsonSync(
         path.join(__dirname, "./files/json/photo.json")
       );
+      const selectedPhoto = photos[nextRotatedIndex("photo", photos.length)];
       await safeBroadcast("time_photo", async () => {
         await broadcastOptimized(
           client,
           photoUsers,
           async (user) => {
-            const random = photos[Math.floor(Math.random() * photos.length)];
-            await sendPhotoWithRetry(client, user.id, { url: random });
+            await sendPhotoWithRetry(client, user.id, { url: selectedPhoto });
           },
           "time_photo"
         );
@@ -383,6 +572,16 @@ else if (time_video.includes(time)) {
 
       let message = `ـ ❁ …\n\n\nسورة <b>${TFSMouaser?.sura}</b> الآية: ${TFSMouaser?.ayahID}\n\n`;
       message += `<b>${TFSMouaser?.ayah}</b>\n\n${TFSMouaser?.tafseer}`;
+      const tafseerMarkup = TFSMouaser?.suraID && TFSMouaser?.ayahID
+        ? {
+            inline_keyboard: [
+              [
+                { text: "⭐ حفظ الآية", callback_data: `fav_ayah_${TFSMouaser.suraID}_${TFSMouaser.ayahID}` },
+                { text: "🎨 تصميم بطاقة", callback_data: `card_from_${TFSMouaser.suraID}_${TFSMouaser.ayahID}` },
+              ],
+            ],
+          }
+        : undefined;
       await safeBroadcast("time_tafseer", async () => {
         await broadcastOptimized(
           client,
@@ -392,7 +591,8 @@ else if (time_video.includes(time)) {
               client,
               user.id,
               { source: TFSMouaser?.buffer },
-              message
+              message,
+              tafseerMarkup
             );
           },
           "time_tafseer"
@@ -523,13 +723,16 @@ else if (time_video.includes(time)) {
         }
 
         const quoteMessage = `${escapeHtml(title)}\n\n#بوت_مكتبتي | @maktbti_bot`;
+        const quoteMarkup = {
+          inline_keyboard: [[{ text: "🎨 صمّم بطاقة إسلامية", callback_data: "card_studio" }]],
+        };
 
         await safeBroadcast("time_quote", async () => {
           await broadcastOptimized(
             client,
             quoteUsers,
             async (user) => {
-              await sendMediaWithRetry(client, user.id, quoteMessage, "sendMessage");
+              await sendMediaWithRetry(client, user.id, quoteMessage, "sendMessage", undefined, 1, quoteMarkup);
             },
             "time_quote"
           );

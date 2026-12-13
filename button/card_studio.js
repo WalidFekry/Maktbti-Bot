@@ -6,6 +6,14 @@ import { getEffectiveFooterName } from '../module/userPrefs.js';
 
 const quran = fs.readJsonSync(path.join(path.resolve(), './files/json/quran.json'));
 
+const GREETING_TEMPLATES = {
+    jumuah: { label: '🕌 جمعة مباركة', title: 'جمعة مباركة', text: 'طابت جمعتكم بذكر الله والصلاة على نبيه ﷺ، وتقبّل الله منكم صالح الأعمال.', theme: 'emerald' },
+    ramadan: { label: '🌙 رمضان مبارك', title: 'رمضان مبارك', text: 'مبارك عليكم الشهر الكريم، أعاننا الله وإياكم على صيامه وقيامه وتلاوة كتابه.', theme: 'midnight' },
+    eid: { label: '🎉 عيد مبارك', title: 'عيد مبارك', text: 'تقبّل الله منا ومنكم صالح الأعمال، وكل عام وأنتم إلى الله أقرب وبأتمّ سرور وعافية.', theme: 'burgundy' },
+    baby: { label: '👶 تهنئة مولود', title: 'مبارك المولود', text: 'بارك الله لك في الموهوب لك، وشكرت الواهب، وبلغ أشده، ورُزقت برّه.', theme: 'parchment' },
+    marriage: { label: '💍 تهنئة زواج', title: 'تهنئة زواج مبارك', text: 'بارك الله لكما وبارك عليكما وجمع بينكما في خير وعلى خير.', theme: 'burgundy' },
+};
+
 export function buildThemeKeyboard(prefix, Markup) {
     const entries = Object.entries(CARD_THEMES);
     const rows = [
@@ -26,7 +34,62 @@ export default async function cardStudioButton(client, Markup) {
     client.action('card_studio', async (ctx) => {
         await ctx.answerCbQuery().catch(() => {});
         await saveChatFromCtx(ctx, client);
+        const keyboard = Markup.inlineKeyboard([
+            [Markup.button.callback('📖 تصميم بطاقة آية أو ذكر مخصص', 'card_studio_custom')],
+            [Markup.button.callback('🎉 بطاقات تهنئة إسلامية جاهزة', 'greeting_cards')],
+            [Markup.button.callback('📢 تخصيص توقيع القناة / الاسم', 'channel_branding')],
+            [Markup.button.callback('الرجوع للقائمة الرئيسية 🏠', 'start')],
+        ]);
+        await ctx.reply('<b>🎨 استوديو تصميم البطاقات الإسلامية</b>\n\nاختر نوع البطاقة التي تريد تصميمها:', {
+            parse_mode: 'HTML',
+            reply_markup: keyboard.reply_markup,
+        });
+    });
+
+    client.action('card_studio_custom', async (ctx) => {
+        await ctx.answerCbQuery().catch(() => {});
         await ctx.scene.enter('card_studio');
+    });
+
+    client.action('greeting_cards', async (ctx) => {
+        await ctx.answerCbQuery().catch(() => {});
+        const rows = Object.entries(GREETING_TEMPLATES).map(([key, tpl]) => [
+            Markup.button.callback(tpl.label, `greet_render_${key}`),
+        ]);
+        rows.push([Markup.button.callback('الرجوع للقائمة الرئيسية 🏠', 'start')]);
+        await ctx.editMessageText('<b>🎉 اختر قالب التهنئة الجاهز:</b>', {
+            parse_mode: 'HTML',
+            reply_markup: Markup.inlineKeyboard(rows).reply_markup,
+        }).catch(async () => {
+            await ctx.reply('<b>🎉 اختر قالب التهنئة الجاهز:</b>', {
+                parse_mode: 'HTML',
+                reply_markup: Markup.inlineKeyboard(rows).reply_markup,
+            });
+        });
+    });
+
+    client.action(/^greet_render_([a-z]+)$/, async (ctx) => {
+        const tpl = GREETING_TEMPLATES[ctx.match[1]];
+        if (!tpl) return;
+        if (!checkCardRateLimit(ctx?.from?.id)) {
+            return ctx.answerCbQuery('⏳ وصلت للحد الأقصى (5 بطاقات في الساعة)، حاول لاحقاً.', { show_alert: true }).catch(() => {});
+        }
+        await ctx.answerCbQuery('🎨 جاري تصميم بطاقة التهنئة...').catch(() => {});
+        const footerName = getEffectiveFooterName(ctx);
+        const result = await generateAyahCard({
+            title: tpl.title,
+            mainText: tpl.text,
+            footerName,
+            themeKey: tpl.theme,
+        });
+        if (result?.success && result?.buffer) {
+            await ctx.replyWithPhoto(
+                { source: result.buffer, filename: `greeting_${ctx.match[1]}.jpeg` },
+                { caption: `🎉 <b>${tpl.title}</b>\nتم التصميم عبر @maktbti_bot`, parse_mode: 'HTML' }
+            );
+        } else {
+            await ctx.reply('⚠️ تعذر إنشاء البطاقة حالياً.');
+        }
     });
 
     client.action(/^card_from_(\d+)_(\d+)$/, async (ctx) => {
