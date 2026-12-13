@@ -1,6 +1,7 @@
 import { Scenes, Markup } from 'telegraf';
 import { findSurah } from '../button/quran_reader.js';
 import { CARD_THEMES, checkCardRateLimit, generateAyahCard } from '../module/cardStudio.js';
+import { getEffectiveFooterName } from '../module/userPrefs.js';
 
 const backButton = Markup.inlineKeyboard([[Markup.button.callback('الرجوع للقائمة الرئيسية 🏠', 'start')]]);
 
@@ -15,7 +16,11 @@ export default new Scenes.WizardScene(
         await ctx.reply(message, { parse_mode: 'HTML', reply_markup: backButton.reply_markup });
         return ctx.wizard.next();
     },
-    async (ctx) => {
+    async (ctx, next) => {
+        if (ctx.callbackQuery) {
+            await ctx.scene.leave();
+            return next();
+        }
         const body = ctx?.message?.text?.trim();
         if (!body) return ctx.scene.enter('start');
 
@@ -86,9 +91,7 @@ export default new Scenes.WizardScene(
         const cardData = ctx.wizard.state.cardData;
         if (!cardData) return ctx.scene.leave();
 
-        const footerName = ctx?.chat?.username
-            ? `@${ctx.chat.username}`
-            : ctx?.chat?.first_name ?? ctx?.chat?.title ?? '';
+        const footerName = getEffectiveFooterName(ctx);
 
         const result = await generateAyahCard({
             title: cardData.title,

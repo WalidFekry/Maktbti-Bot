@@ -33,6 +33,7 @@ function renderSettingsKeyboard(user, Markup) {
         Markup.button.callback('✅ تفعيل الكل', 'notif_all_on'),
         Markup.button.callback('🚫 إيقاف الكل', 'notif_all_off'),
     ]);
+    rows.push([Markup.button.callback('📢 تخصيص توقيع القناة على البطاقات', 'channel_branding')]);
     rows.push([Markup.button.callback('الرجوع للقائمة الرئيسية 🏠', 'start')]);
     return Markup.inlineKeyboard(rows);
 }

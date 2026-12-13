@@ -18,6 +18,15 @@ import roqia from './roqia.js';
 import fridaySunan from './friday_sunan.js';
 import notificationSettings from './notification_settings.js';
 import cardStudio from './card_studio.js';
+import tasbeeh from './tasbeeh.js';
+import duasMood from './duas_mood.js';
+import islamicCountdown from './islamic_countdown.js';
+import favorites from './favorites.js';
+import zakat from './zakat.js';
+import stories from './stories.js';
+import channelBranding from './channel_branding.js';
+import khatma from './khatma.js';
+import prayerTimes from './prayer_times.js';
 
 export default async function button(client, Markup) {
     try {
@@ -27,12 +36,21 @@ export default async function button(client, Markup) {
         await hisnmuslim(client, Markup);
         await adhkar(client, Markup);
         await adhkarRoutine(client, Markup);
+        await tasbeeh(client, Markup);
+        await duasMood(client, Markup);
         await hadith(client, Markup);
+        await stories(client, Markup);
         await video(client, Markup);
         await photo(client, Markup);
         await Names_Of_Allah(client, Markup);
         await tafseer(client, Markup);
         await Hijri(client, Markup);
+        await islamicCountdown(client, Markup);
+        await prayerTimes(client, Markup);
+        await khatma(client, Markup);
+        await zakat(client, Markup);
+        await favorites(client, Markup);
+        await channelBranding(client, Markup);
         await info(client, Markup);
         await fatwas(client, Markup);
         await share(client, Markup);

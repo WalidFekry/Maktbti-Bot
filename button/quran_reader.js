@@ -52,8 +52,9 @@ export function renderVerseView(suraNo, ayaNo, Markup) {
     if (navRow.length) rows.push(navRow);
     rows.push([
         Markup.button.callback('🎨 تصميم بطاقة للآية', `card_from_${sura.number}_${verse.id}`),
-        Markup.button.callback('🔍 بحث جديد', 'quran_reader'),
+        Markup.button.callback('⭐ حفظ في المفضلة', `fav_ayah_${sura.number}_${verse.id}`),
     ]);
+    rows.push([Markup.button.callback('🔍 بحث جديد', 'quran_reader')]);
     rows.push([Markup.button.callback('الرجوع للقائمة الرئيسية 🏠', 'start')]);
 
     return { message: message.slice(0, 4090), keyboard: Markup.inlineKeyboard(rows) };

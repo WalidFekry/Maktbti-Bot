@@ -5,6 +5,8 @@ import hadith from './hadith.js';
 import quranReader from './quranReader.js';
 import fatwaSearch from './fatwaSearch.js';
 import cardStudio from './cardStudio.js';
+import zakat from './zakat.js';
+import channelBranding from './channelBranding.js';
 
 export default [
     start,
@@ -14,4 +16,6 @@ export default [
     quranReader,
     fatwaSearch,
     cardStudio,
+    zakat,
+    channelBranding,
 ];

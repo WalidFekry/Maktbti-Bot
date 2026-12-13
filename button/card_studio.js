@@ -2,6 +2,7 @@ import fs from 'fs-extra';
 import path from 'path';
 import { saveChatFromCtx } from '../module/database_telegram.js';
 import { CARD_THEMES, checkCardRateLimit, generateAyahCard } from '../module/cardStudio.js';
+import { getEffectiveFooterName } from '../module/userPrefs.js';
 
 const quran = fs.readJsonSync(path.join(path.resolve(), './files/json/quran.json'));
 
@@ -53,9 +54,7 @@ export default async function cardStudioButton(client, Markup) {
         const verse = sura?.array_verses?.[0]?.find((v) => Number(v.id) === ayaNo);
         if (!sura || !verse) return;
 
-        const footerName = ctx?.chat?.username
-            ? `@${ctx.chat.username}`
-            : ctx?.chat?.first_name ?? ctx?.chat?.title ?? '';
+        const footerName = getEffectiveFooterName(ctx);
 
         const result = await generateAyahCard({
             title: `سورة ${sura.name} – الآية ${verse.id}`,

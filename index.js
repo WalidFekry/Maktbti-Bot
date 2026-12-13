@@ -11,6 +11,7 @@ import button from "./button/index.js";
 import error_handling from './module/error_handling.js';
 import scheduling_messages from './module/scheduling_messages.js';
 import commandAdmin from './commandAdmin.js';
+import inlineQueryHandler from './module/inlineQuery.js';
 
 const __dirname = path.resolve();
 
@@ -41,6 +42,7 @@ async function teleAltaqwaa() {
     await join_left(client);
     await EventText(client);
     await EventTextChannel(client);
+    await inlineQueryHandler(client);
 
     // جدولة الرسائل
 

@@ -21,7 +21,10 @@ export function formatHadith(hadith, Markup) {
             Markup.button.callback('🔄 عشوائي', 'hadith'),
             Markup.button.callback('التالي ⬅️', `hadith_id_${nextId}`),
         ],
-        [Markup.button.callback('🔍 بحث أو اختيار برقم الحديث (1-42)', 'hadith_search')],
+        [
+            Markup.button.callback('⭐ حفظ في المفضلة', `fav_hadith_${hadith.id}`),
+            Markup.button.callback('🔍 بحث برقم (1-42)', 'hadith_search'),
+        ],
         [Markup.button.callback('الرجوع للقائمة الرئيسية 🏠', 'start')],
     ]);
 

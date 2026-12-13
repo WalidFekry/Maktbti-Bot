@@ -25,6 +25,7 @@
     "بوت_إسلامي"
   ],
   "dependencies": {
+    "adhan": "^4.4.6",
     "axios": "^1.22.0",
     "fs-extra": "^11.4.1",
     "moment-hijri": "^3.0.0",
