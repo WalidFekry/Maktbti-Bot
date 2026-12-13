@@ -2,7 +2,6 @@ import start from './start.js';
 import quran from './quran.js';
 import hisnmuslim from './hisnmuslim.js';
 import adhkar from './adhkar.js';
-import albitaqat from './albitaqat.js';
 import video from './video.js';
 import photo from './photo.js';
 import Names_Of_Allah from './Names_Of_Allah.js';
@@ -22,7 +21,6 @@ export default async function button(client, Markup) {
         await quran(client, Markup);
         await hisnmuslim(client, Markup);
         await adhkar(client, Markup);
-        await albitaqat(client, Markup);
         await video(client, Markup);
         await photo(client, Markup);
         await Names_Of_Allah(client, Markup);
