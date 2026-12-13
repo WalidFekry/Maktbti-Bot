@@ -7,6 +7,7 @@ import Hijri from "./Hijri/index.js";
 import error_handling from "./error_handling.js";
 import axios from "axios";
 import { sleep, createBroadcastQueue } from "./broadcastUtils.js";
+import { isSubscribed } from "../button/notification_settings.js";
 
 const ADMIN_ID = 351688450;
 
@@ -210,22 +211,55 @@ export default async function scheduling_messages(client) {
     const time_Hijri = ["12:05 AM"];
     const time_quran = ["3:00 AM"];
     const time_video = ["8:00 AM"];
+    const time_friday = ["9:00 AM"];
     const time_photo = ["12:05 PM", "8:00 PM"];
     const time_tafseer = ["3:00 PM"];
 
     const GetAllUsers = await get_database_telegram("all");
     console.log(`⏰ Current Time: ${time} | Users: ${GetAllUsers.length}`);
 
+    // 🕌 سنن يوم الجمعة (الجمعة 9:00 AM)
+    if (moment().day() === 5 && time_friday.includes(time)) {
+      console.log("🕌 Starting Friday Sunan broadcast...");
+      const fridayUsers = GetAllUsers.filter((u) => isSubscribed(u, "friday"));
+      const mp3quran = fs.readJsonSync(path.join(__dirname, "./files/json/mp3quran.json"));
+      const randomReader = mp3quran[Math.floor(Math.random() * mp3quran.length)];
+      const kahf = randomReader?.audio?.find((a) => String(a.id) === "18");
+
+      let fridayMessage =
+        "🕌 <b>جمعة مباركة – تذكير بسنن يوم الجمعة</b>\n\n" +
+        "1️⃣ <b>قراءة سورة الكهف:</b> «مَنْ قَرَأَ سُورَةَ الكَهْفِ فِي يَوْمِ الجُمُعَةِ أَضَاءَ لَهُ مِنَ النُّورِ مَا بَيْنَ الجُمُعَتَيْنِ».\n" +
+        "2️⃣ <b>الإكثار من الصلاة على النبي ﷺ:</b> اللهم صلِّ وسلِّم على نبينا محمد.\n" +
+        "3️⃣ <b>الغُسل والتطيّب والتبكير لصلاة الجمعة.</b>\n" +
+        "4️⃣ <b>تحرّي ساعة الاستجابة</b> آخر ساعة بعد العصر قبل المغرب.\n";
+
+      if (kahf?.link) {
+        fridayMessage += `\n🎧 <b>استمع لسورة الكهف</b> بصوت القارئ ${randomReader.name}:\n${kahf.link}`;
+      }
+
+      await safeBroadcast("time_friday", async () => {
+        await broadcastOptimized(
+          client,
+          fridayUsers,
+          async (user) => {
+            await sendMediaWithRetry(client, user.id, fridayMessage, "sendMessage");
+          },
+          "time_friday"
+        );
+      });
+    }
+
     // 📷 الصور (عشوائي)
     if (time_photo.includes(time)) {
       console.log("🖼️ Starting photo broadcast...");
+      const photoUsers = GetAllUsers.filter((u) => isSubscribed(u, "photo"));
       const photos = fs.readJsonSync(
         path.join(__dirname, "./files/json/photo.json")
       );
       await safeBroadcast("time_photo", async () => {
         await broadcastOptimized(
           client,
-          GetAllUsers,
+          photoUsers,
           async (user) => {
             const random = photos[Math.floor(Math.random() * photos.length)];
             await sendPhotoWithRetry(client, user.id, { url: random });
@@ -282,10 +316,11 @@ else if (time_video.includes(time)) {
     }
 
     // 4️⃣ broadcast باستخدام file_id
+    const videoUsers = GetAllUsers.filter((u) => isSubscribed(u, "video"));
     await safeBroadcast("time_video", async () => {
       await broadcastOptimized(
         client,
-        GetAllUsers,
+        videoUsers,
         async (user) => {
           await sendVideoWithRetry(client, user.id, fileId);
         },
@@ -297,11 +332,12 @@ else if (time_video.includes(time)) {
     console.error("❌ Video API failed:", err.message);
 
     const randomPhoto = photos[Math.floor(Math.random() * photos.length)];
+    const videoUsers = GetAllUsers.filter((u) => isSubscribed(u, "video"));
 
     await safeBroadcast("time_video_fallback", async () => {
       await broadcastOptimized(
         client,
-        GetAllUsers,
+        videoUsers,
         async (user) => {
           await sendPhotoWithRetry(client, user.id, {
             url: randomPhoto?.path || randomPhoto,
@@ -317,6 +353,7 @@ else if (time_video.includes(time)) {
     // 📖 التفسير (موحد)
     else if (time_tafseer.includes(time)) {
       console.log("📚 Preparing unified tafseer...");
+      const tafseerUsers = GetAllUsers.filter((u) => isSubscribed(u, "tafseer"));
       const TFSMouaser = await tafseerMouaser(
         path.join(__dirname, "./tafseerMouaser.jpeg")
       ).catch((e) => console.log(e));
@@ -331,7 +368,7 @@ else if (time_video.includes(time)) {
       await safeBroadcast("time_tafseer", async () => {
         await broadcastOptimized(
           client,
-          GetAllUsers,
+          tafseerUsers,
           async (user) => {
             await sendPhotoWithRetry(
               client,
@@ -348,6 +385,7 @@ else if (time_video.includes(time)) {
     // 🗓️ التقويم الهجري (موحد)
     else if (time_Hijri.includes(time)) {
       console.log("📅 Preparing Hijri calendar...");
+      const hijriUsers = GetAllUsers.filter((u) => isSubscribed(u, "hijri"));
       const Hijri_ = await Hijri(path.join(__dirname, "./Hijri.jpeg")).catch(
         (e) => console.log(e)
       );
@@ -369,7 +407,7 @@ else if (time_video.includes(time)) {
       await safeBroadcast("time_Hijri", async () => {
         await broadcastOptimized(
           client,
-          GetAllUsers,
+          hijriUsers,
           async (user) => {
             await sendPhotoWithRetry(
               client,
@@ -386,6 +424,7 @@ else if (time_video.includes(time)) {
     // 🎧 تلاوة القرآن (موحد)
     else if (time_quran.includes(time)) {
       console.log("🎧 Preparing unified Quran recitation...");
+      const quranUsers = GetAllUsers.filter((u) => isSubscribed(u, "quran"));
       const mp3quran = fs.readJsonSync(
         path.join(__dirname, "./files/json/mp3quran.json")
       );
@@ -430,7 +469,7 @@ else if (time_video.includes(time)) {
       await safeBroadcast("time_quran", async () => {
         await broadcastOptimized(
           client,
-          GetAllUsers,
+          quranUsers,
           async (user) => {
             await sendAudioWithRetry(
               client,

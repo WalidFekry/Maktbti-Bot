@@ -2,6 +2,7 @@ import fs from 'fs-extra';
 import path from 'path';
 import { saveChatFromCtx } from '../module/database_telegram.js';
 import fatwas from '../module/fatwas/index.js';
+import { getFatwaByRef } from '../WizardScene/fatwaSearch.js';
 
 
 export default async (client, Markup) => {
@@ -11,7 +12,7 @@ export default async (client, Markup) => {
         const __dirname = path.resolve();
         const nameUser = ctx?.chat?.username ? `@${ctx?.chat?.username}` : ctx?.chat?.first_name ? ctx?.chat?.first_name : ctx?.chat?.last_name ? ctx?.chat?.last_name : ctx?.chat?.title;
         const resultFatwas = await fatwas(nameUser).catch(error => console.log(error));
-        const but_1 = [Markup.button.callback('🔄', 'fatwas')];
+        const but_1 = [Markup.button.callback('🔄', 'fatwas'), Markup.button.callback('🔍 بحث في الفتاوى', 'fatwas_search')];
         const but_2 = [Markup.button.callback('الرجوع للقائمة الرئيسية 🏠', 'start')];
         const button = Markup.inlineKeyboard([but_1, but_2]);
         let categories = []
@@ -56,6 +57,42 @@ export default async (client, Markup) => {
 
         if (!resultFatwas?.buffer && resultFatwas) {
             await ctx.reply(message?.slice(0, 4095), { parse_mode: 'HTML', reply_markup: button.reply_markup });
+        }
+    });
+
+    client.action('fatwas_search', async (ctx) => {
+        await ctx.answerCbQuery().catch(() => {});
+        await ctx.scene.enter('fatwa_search');
+    });
+
+    client.action(/^fatwa_view_(\d+)_(\d+)$/, async (ctx) => {
+        await ctx.answerCbQuery().catch(() => {});
+        const f = getFatwaByRef(ctx.match[1], ctx.match[2]);
+        if (!f) return;
+
+        const button = Markup.inlineKeyboard([
+            [Markup.button.callback('🔍 بحث جديد', 'fatwas_search'), Markup.button.callback('🔄 فتوى عشوائية', 'fatwas')],
+            [Markup.button.callback('الرجوع للقائمة الرئيسية 🏠', 'start')],
+        ]);
+
+        let message = `<b>فتاوى #ابن_باز رحمه الله</b>\n`;
+        message += `#${f.collectionName.split(' ').join('_')}\n\n`;
+        message += `<b>🏷️ ${f.title}</b>\n\n`;
+        message += `<b>س:</b> ${f.question}\n\n`;
+        message += `<b>ج:</b> ${f.answer}`;
+        if (f.link) message += `\n\n🔗 ${f.link}`;
+
+        await ctx.reply(message.slice(0, 4095), {
+            parse_mode: 'HTML',
+            reply_markup: button.reply_markup,
+            disable_web_page_preview: true,
+        });
+
+        if (f.audio) {
+            await ctx.replyWithAudio(
+                { url: f.audio, filename: `فتوى_${f.id}.mp3` },
+                { parse_mode: 'HTML', caption: `<b>فتاوى #ابن_باز رحمه الله</b>\n\n${f.title}` }
+            ).catch(() => {});
         }
     });
 }

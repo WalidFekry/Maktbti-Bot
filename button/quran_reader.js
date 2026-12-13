@@ -1,0 +1,131 @@
+import fs from 'fs-extra';
+import path from 'path';
+import { saveChatFromCtx } from '../module/database_telegram.js';
+import normalizeArabic from '../module/arabicNormalize.js';
+
+const __dirname = path.resolve();
+const quran = fs.readJsonSync(path.join(__dirname, './files/json/quran.json'));
+const tafseer = fs.readJsonSync(path.join(__dirname, './files/json/tafseerMouaser.json'));
+
+const tafseerMap = new Map();
+for (const item of tafseer) {
+    tafseerMap.set(`${item.sura_no}:${item.aya_no}`, item);
+}
+
+const VERSES_PER_PAGE = 5;
+
+export function findSurah(input) {
+    const cleaned = normalizeArabic(input).replace(/^سوره\s+/, '').trim();
+    const num = Number(cleaned);
+    if (Number.isInteger(num) && num >= 1 && num <= 114) {
+        return quran.find((s) => Number(s.number) === num);
+    }
+    return (
+        quran.find((s) => normalizeArabic(s.name) === cleaned) ||
+        quran.find((s) => normalizeArabic(s.name).includes(cleaned))
+    );
+}
+
+export function renderVerseView(suraNo, ayaNo, Markup) {
+    const sura = quran.find((s) => Number(s.number) === Number(suraNo));
+    const verses = sura?.array_verses?.[0] || [];
+    const verse = verses.find((v) => Number(v.id) === Number(ayaNo));
+    if (!sura || !verse) return null;
+
+    const tfs = tafseerMap.get(`${sura.number}:${verse.id}`);
+    let message = `<b>📖 سورة ${sura.name} – الآية ${verse.id}</b>\n\n`;
+    message += `﴿ ${verse.ar} ﴾\n\n`;
+    if (tfs?.aya_tafseer) {
+        message += `<b>🌾 التفسير الميسر:</b>\n${tfs.aya_tafseer}\n\n`;
+    }
+    message += `📌 الجزء: ${tfs?.jozz || '-'} | الصفحة: ${tfs?.page || '-'}`;
+
+    const navRow = [];
+    if (verse.id > 1) {
+        navRow.push(Markup.button.callback('➡️ الآية السابقة', `qread_v_${sura.number}_${verse.id - 1}`));
+    }
+    if (verse.id < verses.length) {
+        navRow.push(Markup.button.callback('الآية التالية ⬅️', `qread_v_${sura.number}_${verse.id + 1}`));
+    }
+
+    const rows = [];
+    if (navRow.length) rows.push(navRow);
+    rows.push([
+        Markup.button.callback('🎨 تصميم بطاقة للآية', `card_from_${sura.number}_${verse.id}`),
+        Markup.button.callback('🔍 بحث جديد', 'quran_reader'),
+    ]);
+    rows.push([Markup.button.callback('الرجوع للقائمة الرئيسية 🏠', 'start')]);
+
+    return { message: message.slice(0, 4090), keyboard: Markup.inlineKeyboard(rows) };
+}
+
+export function renderSurahPage(suraNo, page, Markup) {
+    const sura = quran.find((s) => Number(s.number) === Number(suraNo));
+    const verses = sura?.array_verses?.[0] || [];
+    if (!sura || !verses.length) return null;
+
+    const totalPages = Math.ceil(verses.length / VERSES_PER_PAGE);
+    const safePage = Math.max(1, Math.min(page, totalPages));
+    const startIdx = (safePage - 1) * VERSES_PER_PAGE;
+    const slice = verses.slice(startIdx, startIdx + VERSES_PER_PAGE);
+
+    let message = `<b>📖 سورة ${sura.name}</b> (${sura.descent} – ${sura.number_verses} آية)\n`;
+    message += `📄 صفحة ${safePage} من ${totalPages}\n\n`;
+    for (const v of slice) {
+        message += `${v.ar} <b>(${v.id})</b>\n`;
+    }
+
+    const navRow = [];
+    if (safePage > 1) {
+        navRow.push(Markup.button.callback('➡️ السابق', `qread_p_${sura.number}_${safePage - 1}`));
+    }
+    if (safePage < totalPages) {
+        navRow.push(Markup.button.callback('التالي ⬅️', `qread_p_${sura.number}_${safePage + 1}`));
+    }
+
+    const rows = [];
+    if (navRow.length) rows.push(navRow);
+    rows.push([Markup.button.callback('🔍 بحث عن سورة أو آية أخرى', 'quran_reader')]);
+    rows.push([Markup.button.callback('الرجوع للقائمة الرئيسية 🏠', 'start')]);
+
+    return { message: message.slice(0, 4090), keyboard: Markup.inlineKeyboard(rows) };
+}
+
+export function searchQuranVerses(queryText, limit = 8) {
+    const q = normalizeArabic(queryText);
+    if (q.length < 2) return [];
+    const results = [];
+    for (const item of tafseer) {
+        if (normalizeArabic(item.aya_text_emlaey).includes(q)) {
+            results.push(item);
+            if (results.length >= limit) break;
+        }
+    }
+    return results;
+}
+
+export default async function quranReaderButton(client, Markup) {
+    client.action('quran_reader', async (ctx) => {
+        await ctx.answerCbQuery().catch(() => {});
+        await saveChatFromCtx(ctx, client);
+        await ctx.scene.enter('quran_reader');
+    });
+
+    client.action(/^qread_v_(\d+)_(\d+)$/, async (ctx) => {
+        await ctx.answerCbQuery().catch(() => {});
+        const view = renderVerseView(ctx.match[1], ctx.match[2], Markup);
+        if (!view) return;
+        await ctx.editMessageText(view.message, { parse_mode: 'HTML', reply_markup: view.keyboard.reply_markup }).catch(async () => {
+            await ctx.reply(view.message, { parse_mode: 'HTML', reply_markup: view.keyboard.reply_markup });
+        });
+    });
+
+    client.action(/^qread_p_(\d+)_(\d+)$/, async (ctx) => {
+        await ctx.answerCbQuery().catch(() => {});
+        const view = renderSurahPage(ctx.match[1], Number(ctx.match[2]), Markup);
+        if (!view) return;
+        await ctx.editMessageText(view.message, { parse_mode: 'HTML', reply_markup: view.keyboard.reply_markup }).catch(async () => {
+            await ctx.reply(view.message, { parse_mode: 'HTML', reply_markup: view.keyboard.reply_markup });
+        });
+    });
+}

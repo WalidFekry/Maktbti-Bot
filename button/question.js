@@ -1,90 +1,227 @@
-import { saveChatFromCtx } from '../module/database_telegram.js';
+import fs from 'fs-extra';
 import path from 'path';
-import qimg from '../module/qimg/qimg.js';
+import { saveChatFromCtx } from '../module/database_telegram.js';
+import qimg, { getQuizCategories } from '../module/qimg/qimg.js';
+import escapeHtml from '../module/escapeHtml.js';
+
+const __dirname = path.resolve();
+const activePolls = new Map();
+const MAX_TRACKED_POLLS = 1000;
+
+function trackPoll(pollId, correctOptionId) {
+    if (!pollId) return;
+    if (activePolls.size >= MAX_TRACKED_POLLS) {
+        const oldestKey = activePolls.keys().next().value;
+        activePolls.delete(oldestKey);
+    }
+    activePolls.set(pollId, { correctOptionId });
+}
+
+function recordQuizAnswer(user, isCorrect) {
+    const userId = user?.id;
+    if (userId === undefined || userId === null || !/^-?\d+$/.test(String(userId))) return;
+    const dbPath = path.join(__dirname, `./database/${userId}.json`);
+    const data = fs.existsSync(dbPath)
+        ? fs.readJsonSync(dbPath)
+        : {
+              id: userId,
+              username: user?.username,
+              name: user?.first_name ?? user?.last_name ?? 'مستخدم',
+              type: 'private',
+              permissions: {},
+          };
+
+    const stats = data.quizStats || { score: 0, streak: 0, bestStreak: 0, answered: 0 };
+    stats.answered += 1;
+    if (isCorrect) {
+        stats.score += 10;
+        stats.streak += 1;
+        if (stats.streak > stats.bestStreak) stats.bestStreak = stats.streak;
+    } else {
+        stats.streak = 0;
+    }
+
+    data.quizStats = stats;
+    if (!data.name) data.name = user?.first_name ?? user?.last_name ?? user?.username ?? 'مستخدم';
+    fs.writeJsonSync(dbPath, data, { spaces: '\t' });
+}
+
+function getLeaderboard(limit = 10) {
+    const dbDir = path.join(__dirname, './database');
+    if (!fs.existsSync(dbDir)) return [];
+    const entries = [];
+
+    for (const file of fs.readdirSync(dbDir)) {
+        if (!file.endsWith('.json')) continue;
+        try {
+            const data = fs.readJsonSync(path.join(dbDir, file));
+            if (data?.quizStats?.score > 0) {
+                entries.push({
+                    id: data.id,
+                    name: data.name || (data.username ? `@${data.username}` : 'مستخدم'),
+                    score: data.quizStats.score,
+                    streak: data.quizStats.streak || 0,
+                    bestStreak: data.quizStats.bestStreak || 0,
+                    answered: data.quizStats.answered || 0,
+                });
+            }
+        } catch {
+            // ignore corrupt files
+        }
+    }
+
+    return entries.sort((a, b) => b.score - a.score).slice(0, limit);
+}
+
+async function sendQuizQuestion(ctx, client, Markup, categoryIndex = null) {
+    await saveChatFromCtx(ctx, client);
+    const Qimg = await qimg(categoryIndex);
+    if (!Qimg) return;
+
+    const question = `${Qimg.question}`;
+    const options = Qimg.answers.map((answer) => answer.answer);
+    const correctAnswerIndex = Qimg.answers.findIndex((answer) => answer.t === 1);
+    const questionTEXT = `questionTEXT${Qimg.divID}`;
+    const questionAUDIO = `questionAUDIO${Qimg.divID}`;
+
+    const nextCallback = categoryIndex !== null ? `quiz_cat_${categoryIndex}` : 'question';
+    const but_1 = [Markup.button.callback('🔄 سؤال آخر', nextCallback), Markup.button.callback('📂 التصنيفات', 'quiz_categories')];
+    const but_2 = [Markup.button.callback('صوت 🔊', questionAUDIO), Markup.button.callback('نص 📝', questionTEXT)];
+    const but_3 = [Markup.button.callback('🏆 لوحة المتصدرين', 'quiz_leaderboard')];
+    const but_4 = [Markup.button.callback('الرجوع للقائمة الرئيسية 🏠', 'start')];
+    const button = Markup.inlineKeyboard([but_1, but_2, but_3, but_4]);
+
+    const MAX_OPTION_LENGTH = 100;
+    const MAX_QUESTION_LENGTH = 255;
+    const optionsTrimmed = options.map((opt) =>
+        opt.length > MAX_OPTION_LENGTH ? opt.slice(0, MAX_OPTION_LENGTH - 1) + '…' : opt
+    );
+
+    if (question.length >= MAX_QUESTION_LENGTH || Qimg.question.length >= 85) {
+        let message = `<b>#${Qimg?.category?.split(' ')?.join('_')} | #${Qimg?.topic?.split(' ')?.join('_')}</b>\n\n\n\n`;
+        message += `<b>${Qimg.question}</b>\n\n`;
+        message += Qimg.answers.map((answer, index) => `${index + 1} - ${answer.answer}`).join('\n');
+        message += `\n\n\nالإجابة الصحيحة:\n<b>${Qimg.correctAnswer.answer}</b>`;
+        await ctx.reply(message, { parse_mode: 'HTML', reply_markup: button.reply_markup });
+    } else {
+        try {
+            const sent = await ctx.replyWithPoll(question, optionsTrimmed, {
+                is_anonymous: false,
+                allows_multiple_answers: false,
+                correct_option_id: correctAnswerIndex,
+                type: 'quiz',
+                explanation: `الإجابة الصحيحه هي ✔️ : \n${Qimg.correctAnswer.answer}`,
+                reply_markup: button.reply_markup,
+            });
+            trackPoll(sent?.poll?.id, correctAnswerIndex);
+        } catch (err) {
+            console.error('❌ Error sending poll:', err.message);
+            await ctx.reply('⚠️ حصل خطأ أثناء إرسال السؤال، ممكن يكون أحد الخيارات طويل جدًا.', {
+                reply_markup: button.reply_markup,
+            });
+        }
+    }
+
+    client.action(questionTEXT, async (cbCtx) => {
+        await cbCtx.answerCbQuery().catch(() => {});
+        let message = `<b>${Qimg.question}</b>\n\n`;
+        message += Qimg.answers.map((answer, index) => `${index + 1} - ${answer.answer}`).join('\n');
+        message += `\n\n\nالإجابة الصحيحة:\n<b>${Qimg.correctAnswer.answer}</b>`;
+        await cbCtx.reply(message, { parse_mode: 'HTML' });
+    });
+
+    client.action(questionAUDIO, async (cbCtx) => {
+        await cbCtx.answerCbQuery().catch(() => {});
+        await cbCtx.replyWithAudio(
+            { source: path.join(__dirname, Qimg?.questionAudio), filename: 'السؤال' },
+            { parse_mode: 'HTML', caption: `<b>${Qimg.question}</b>` }
+        );
+        await cbCtx.replyWithAudio(
+            { source: path.join(__dirname, Qimg?.correctAnswer.audio), filename: 'الجواب' },
+            { parse_mode: 'HTML', caption: `<b>${Qimg.correctAnswer.answer}</b>` }
+        );
+    });
+
+    await ctx.reply('◃─────•●•─────▹');
+}
 
 export default async (client, Markup) => {
-    client.action("question", async (ctx) => {
+    client.on('poll_answer', async (ctx) => {
         try {
-            const __dirname = path.resolve();
+            const pollAnswer = ctx.update?.poll_answer;
+            const tracked = activePolls.get(pollAnswer?.poll_id);
+            if (!tracked || !pollAnswer?.user) return;
+            const isCorrect = pollAnswer.option_ids?.[0] === tracked.correctOptionId;
+            recordQuizAnswer(pollAnswer.user, isCorrect);
+        } catch (error) {
+            console.error('Error recording poll_answer:', error);
+        }
+    });
 
-            await saveChatFromCtx(ctx, client);
-
-            const Qimg = await qimg();
-
-            if (Qimg) {
-                const question = `${Qimg.question}`;
-                const options = Qimg.answers.map(answer => answer.answer);
-                const correctAnswerIndex = Qimg.answers.findIndex(answer => answer.t === 1);
-                const questionTEXT = `questionTEXT${Qimg.divID}`;
-                const questionAUDIO = `questionAUDIO${Qimg.divID}`;
-
-                const but_1 = [Markup.button.callback('🔄', 'question')];
-                const but_2 = [Markup.button.callback('صوت 🔊', questionAUDIO), Markup.button.callback('نص 📝', questionTEXT)];
-                const but_4 = [Markup.button.callback('الرجوع للقائمة الرئيسية 🏠', 'start')];
-                const button = Markup.inlineKeyboard([but_1, but_2, but_4]);
-
-                // 🧩 حماية من الأسئلة الطويلة أو الخيارات الكبيرة
-                const MAX_OPTION_LENGTH = 100;
-                const MAX_QUESTION_LENGTH = 255;
-
-                const optionsTrimmed = options.map(opt =>
-                    opt.length > MAX_OPTION_LENGTH ? opt.slice(0, MAX_OPTION_LENGTH - 1) + "…" : opt
-                );
-
-                // لو السؤال طويل جدًا نعرضه نصيًا بدل poll
-                if (question.length >= MAX_QUESTION_LENGTH || Qimg.question.length >= 85) {
-                    let message = `<b>#${Qimg?.category?.split(" ")?.join("_")} | #${Qimg?.topic?.split(" ")?.join("_")}</b>\n\n\n\n`;
-                    message += `<b>${Qimg.question}</b>\n\n`;
-                    message += Qimg.answers.map((answer, index) => `${index + 1} - ${answer.answer}`).join("\n");
-                    message += `\n\n\nالإجابة الصحيحة:\n<b>${Qimg.correctAnswer.answer}</b>`;
-                    await ctx.reply(message, { parse_mode: 'HTML', reply_markup: button.reply_markup });
-                } else {
-                    // 🔹 Poll آمن ومضبوط
-                    try {
-                        await ctx.replyWithPoll(question, optionsTrimmed, {
-                            is_anonymous: false,
-                            allows_multiple_answers: false,
-                            correct_option_id: correctAnswerIndex,
-                            type: "quiz",
-                            explanation: `الإجابة الصحيحه هي ✔️ : \n${Qimg.correctAnswer.answer}`,
-                            reply_markup: button.reply_markup
-                        });
-                    } catch (err) {
-                        console.error("❌ Error sending poll:", err.message);
-                        await ctx.reply("⚠️ حصل خطأ أثناء إرسال السؤال، ممكن يكون أحد الخيارات طويل جدًا.", {
-                            reply_markup: button.reply_markup
-                        });
-                    }
-                }
-
-                // 🔹 عرض النص فقط
-                client.action(questionTEXT, async (ctx) => {
-                    let message = `<b>${Qimg.question}</b>\n\n`;
-                    message += Qimg.answers.map((answer, index) => `${index + 1} - ${answer.answer}`).join("\n");
-                    message += `\n\n\nالإجابة الصحيحة:\n<b>${Qimg.correctAnswer.answer}</b>`;
-                    await ctx.reply(message, { parse_mode: 'HTML' });
-                });
-
-                // 🔹 عرض الصوت
-                client.action(questionAUDIO, async (ctx) => {
-                    const question = "السؤال";
-                    await ctx.replyWithAudio({ source: path.join(__dirname, Qimg?.questionAudio), filename: question }, {
-                        parse_mode: 'HTML',
-                        caption: `<b>${Qimg.question}</b>`,
-                    });
-
-                    const answer = "الجواب";
-                    await ctx.replyWithAudio({ source: path.join(__dirname, Qimg?.correctAnswer.audio), filename: answer }, {
-                        parse_mode: 'HTML',
-                        caption: `<b>${Qimg.correctAnswer.answer}</b>`,
-                    });
-                });
-
-                await ctx.reply("◃─────•●•─────▹");
-            }
-
+    client.action('question', async (ctx) => {
+        try {
+            await ctx.answerCbQuery().catch(() => {});
+            await sendQuizQuestion(ctx, client, Markup, null);
         } catch (error) {
             console.error(error);
         }
     });
-}
+
+    client.action('quiz_categories', async (ctx) => {
+        await ctx.answerCbQuery().catch(() => {});
+        const cats = getQuizCategories();
+        const rows = cats.map((c) => [Markup.button.callback(`📚 ${c.arabicName}`, `quiz_cat_${c.index}`)]);
+        rows.push([Markup.button.callback('🎲 سؤال عشوائي من جميع الأقسام', 'question')]);
+        rows.push([Markup.button.callback('🏆 لوحة المتصدرين', 'quiz_leaderboard')]);
+        rows.push([Markup.button.callback('الرجوع للقائمة الرئيسية 🏠', 'start')]);
+
+        await ctx.reply('<b>📂 اختر تصنيف المسابقة الدينية:</b>', {
+            parse_mode: 'HTML',
+            reply_markup: Markup.inlineKeyboard(rows).reply_markup,
+        });
+    });
+
+    client.action(/^quiz_cat_(\d+)$/, async (ctx) => {
+        try {
+            await ctx.answerCbQuery().catch(() => {});
+            await sendQuizQuestion(ctx, client, Markup, Number(ctx.match[1]));
+        } catch (error) {
+            console.error(error);
+        }
+    });
+
+    client.action('quiz_leaderboard', async (ctx) => {
+        await ctx.answerCbQuery().catch(() => {});
+        const top = getLeaderboard(10);
+        const medals = ['🥇', '🥈', '🥉'];
+
+        let message = '<b>🏆 لوحة المتصدرين – المسابقات الدينية</b>\n\n';
+        if (!top.length) {
+            message += 'لا توجد نتائج مسجّلة بعد! أجب على أسئلة المسابقة لتتصدر القائمة ✨';
+        } else {
+            top.forEach((entry, i) => {
+                const badge = medals[i] || `${i + 1}.`;
+                message += `${badge} <b>${escapeHtml(entry.name)}</b> — ${entry.score} نقطة (🔥 سلسلة: ${entry.bestStreak})\n`;
+            });
+        }
+
+        const userId = ctx?.from?.id;
+        if (userId && /^-?\d+$/.test(String(userId))) {
+            const dbPath = path.join(__dirname, `./database/${userId}.json`);
+            if (fs.existsSync(dbPath)) {
+                const userData = fs.readJsonSync(dbPath);
+                if (userData?.quizStats) {
+                    const s = userData.quizStats;
+                    message += `\n📊 <b>إحصائياتك:</b> ${s.score} نقطة | الإجابات: ${s.answered} | 🔥 السلسلة الحالية: ${s.streak}`;
+                }
+            }
+        }
+
+        const keyboard = Markup.inlineKeyboard([
+            [Markup.button.callback('⁉️ ابدأ سؤالاً جديداً', 'question'), Markup.button.callback('📂 التصنيفات', 'quiz_categories')],
+            [Markup.button.callback('الرجوع للقائمة الرئيسية 🏠', 'start')],
+        ]);
+
+        await ctx.reply(message, { parse_mode: 'HTML', reply_markup: keyboard.reply_markup });
+    });
+};

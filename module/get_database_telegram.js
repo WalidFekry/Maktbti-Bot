@@ -25,6 +25,7 @@ export default async function get_database_telegram(type) {
                     type: chatJson?.type,
                     status: chatJson?.status,
                     evenPost: chatJson?.evenPost,
+                    subscriptions: chatJson?.subscriptions,
                     permissions: chatJson?.permissions
                 });
             }
