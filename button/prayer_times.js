@@ -5,6 +5,7 @@ import { saveChatFromCtx } from '../module/database_telegram.js';
 import { readChatRecord, updateChatRecord } from '../module/userPrefs.js';
 
 const cities = fs.readJsonSync(path.join(path.resolve(), './files/json/cities.json'));
+const CITIES_PER_PAGE = 12;
 
 const PRAYER_NAMES_AR = {
     [Prayer.Fajr]: 'الفجر',
@@ -67,17 +68,31 @@ export function computePrayerSchedule(city) {
     };
 }
 
-function buildCityKeyboard(Markup) {
+function buildCityPage(page, Markup) {
+    const totalPages = Math.max(1, Math.ceil(cities.length / CITIES_PER_PAGE));
+    const safePage = Math.max(1, Math.min(page, totalPages));
+    const slice = cities.slice((safePage - 1) * CITIES_PER_PAGE, safePage * CITIES_PER_PAGE);
+
     const rows = [];
-    for (let i = 0; i < cities.length; i += 2) {
-        const pair = [Markup.button.callback(cities[i].name, `prayer_city_${cities[i].key}`)];
-        if (cities[i + 1]) {
-            pair.push(Markup.button.callback(cities[i + 1].name, `prayer_city_${cities[i + 1].key}`));
+    for (let i = 0; i < slice.length; i += 2) {
+        const pair = [Markup.button.callback(slice[i].name, `prayer_city_${slice[i].key}`)];
+        if (slice[i + 1]) {
+            pair.push(Markup.button.callback(slice[i + 1].name, `prayer_city_${slice[i + 1].key}`));
         }
         rows.push(pair);
     }
+
+    const nav = [];
+    if (safePage > 1) nav.push(Markup.button.callback('➡️ السابق', `prayer_page_${safePage - 1}`));
+    if (safePage < totalPages) nav.push(Markup.button.callback('التالي ⬅️', `prayer_page_${safePage + 1}`));
+    if (nav.length) rows.push(nav);
+
     rows.push([Markup.button.callback('الرجوع للقائمة الرئيسية 🏠', 'start')]);
-    return Markup.inlineKeyboard(rows);
+
+    return {
+        message: `<b>🕌 اختر مدينتك لعرض مواقيت الصلاة (${cities.length} مدينة)</b>\n📄 صفحة ${safePage} من ${totalPages}:`,
+        keyboard: Markup.inlineKeyboard(rows),
+    };
 }
 
 function renderPrayerMessage(city, Markup) {
@@ -104,8 +119,6 @@ function renderPrayerMessage(city, Markup) {
 }
 
 export default async function prayerTimesButton(client, Markup) {
-    const cityKeyboard = buildCityKeyboard(Markup);
-
     client.action('prayer_times', async (ctx) => {
         await ctx.answerCbQuery().catch(() => {});
         await saveChatFromCtx(ctx, client);
@@ -116,23 +129,24 @@ export default async function prayerTimesButton(client, Markup) {
             const { message, keyboard } = renderPrayerMessage(savedCity, Markup);
             await ctx.reply(message, { parse_mode: 'HTML', reply_markup: keyboard.reply_markup });
         } else {
-            await ctx.reply('<b>🕌 اختر مدينتك لعرض مواقيت الصلاة وحفظها:</b>', {
-                parse_mode: 'HTML',
-                reply_markup: cityKeyboard.reply_markup,
-            });
+            const { message, keyboard } = buildCityPage(1, Markup);
+            await ctx.reply(message, { parse_mode: 'HTML', reply_markup: keyboard.reply_markup });
         }
     });
 
     client.action('prayer_choose_city', async (ctx) => {
         await ctx.answerCbQuery().catch(() => {});
-        await ctx.editMessageText('<b>🕌 اختر مدينتك لعرض مواقيت الصلاة:</b>', {
-            parse_mode: 'HTML',
-            reply_markup: cityKeyboard.reply_markup,
-        }).catch(async () => {
-            await ctx.reply('<b>🕌 اختر مدينتك لعرض مواقيت الصلاة:</b>', {
-                parse_mode: 'HTML',
-                reply_markup: cityKeyboard.reply_markup,
-            });
+        const { message, keyboard } = buildCityPage(1, Markup);
+        await ctx.editMessageText(message, { parse_mode: 'HTML', reply_markup: keyboard.reply_markup }).catch(async () => {
+            await ctx.reply(message, { parse_mode: 'HTML', reply_markup: keyboard.reply_markup });
+        });
+    });
+
+    client.action(/^prayer_page_(\d+)$/, async (ctx) => {
+        await ctx.answerCbQuery().catch(() => {});
+        const { message, keyboard } = buildCityPage(Number(ctx.match[1]), Markup);
+        await ctx.editMessageText(message, { parse_mode: 'HTML', reply_markup: keyboard.reply_markup }).catch(async () => {
+            await ctx.reply(message, { parse_mode: 'HTML', reply_markup: keyboard.reply_markup });
         });
     });
 
