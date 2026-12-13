@@ -19,6 +19,23 @@ export async function saveChatFromCtx(ctx, client, extra = {}) {
     }, client);
 }
 
+/**
+ * Safely deletes a chat's JSON file from database/ when the user deactivated, blocked, or kicked the bot.
+ * @param {string|number} chatId
+ * @returns {boolean} True if a file was removed.
+ */
+export function removeDeadChat(chatId) {
+    if (chatId === undefined || chatId === null || !/^-?\d+$/.test(String(chatId))) {
+        return false;
+    }
+    const dbPath = path.join(path.resolve(), `./database/${chatId}.json`);
+    if (fs.existsSync(dbPath)) {
+        fs.removeSync(dbPath);
+        return true;
+    }
+    return false;
+}
+
 export default async function database_telegram(options, client) {
     if (options?.id === undefined || options?.id === null || !/^-?\d+$/.test(String(options.id))) {
         return;

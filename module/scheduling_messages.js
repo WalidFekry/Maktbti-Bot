@@ -8,6 +8,7 @@ import error_handling from "./error_handling.js";
 import axios from "axios";
 import { sleep, createBroadcastQueue } from "./broadcastUtils.js";
 import { isSubscribed } from "../button/notification_settings.js";
+import { removeDeadChat } from "./database_telegram.js";
 
 const ADMIN_ID = 351688450;
 
@@ -81,13 +82,15 @@ async function sendMediaWithRetry(
       );
     }
 
-    // 🚫 تجاهل أخطاء المستخدم (blocked, deactivated...)
+    // 🚫 حذف وتجاهل الحسابات المحذوفة أو التي حظرت/طردت البوت
     if (
       desc.includes("bot was blocked") ||
       desc.includes("user is deactivated") ||
-      desc.includes("chat not found")
+      desc.includes("chat not found") ||
+      desc.includes("bot was kicked")
     ) {
-      console.log(`🚫 Skipped user ${chatId}: ${desc}`);
+      const removed = removeDeadChat(chatId);
+      console.log(`🚫 Skipped ${chatId}${removed ? " (removed from DB)" : ""}: ${desc}`);
       return;
     }
 
