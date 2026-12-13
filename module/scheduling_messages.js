@@ -82,12 +82,16 @@ async function sendMediaWithRetry(
       );
     }
 
-    // 🚫 حذف وتجاهل الحسابات المحذوفة أو التي حظرت/طردت البوت
+    // 🚫 حذف وتجاهل الحسابات المحذوفة أو التي حظرت/طردت البوت أو القنوات بدون صلاحية نشر
     if (
       desc.includes("bot was blocked") ||
       desc.includes("user is deactivated") ||
       desc.includes("chat not found") ||
-      desc.includes("bot was kicked")
+      desc.includes("bot was kicked") ||
+      desc.includes("need administrator rights") ||
+      desc.includes("not enough rights") ||
+      desc.includes("have no rights to send") ||
+      desc.includes("CHAT_WRITE_FORBIDDEN")
     ) {
       const removed = removeDeadChat(chatId);
       console.log(`🚫 Skipped ${chatId}${removed ? " (removed from DB)" : ""}: ${desc}`);

@@ -30,7 +30,11 @@ async function sendWithRetry(client, method, chatId, payload, attempt = 1) {
       desc.includes("blocked") ||
       desc.includes("deactivated") ||
       desc.includes("chat not found") ||
-      desc.includes("bot was kicked")
+      desc.includes("bot was kicked") ||
+      desc.includes("need administrator rights") ||
+      desc.includes("not enough rights") ||
+      desc.includes("have no rights to send") ||
+      desc.includes("CHAT_WRITE_FORBIDDEN")
     ) {
       const removed = removeDeadChat(chatId);
       console.warn(`🚫 Skip ${chatId}${removed ? " (removed from DB)" : ""}: ${desc}`);
