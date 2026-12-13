@@ -216,7 +216,7 @@ export default async (client, Markup) => {
 
         let message = '<b>🏆 لوحة المتصدرين – المسابقات الدينية</b>\n\n';
         if (!top.length) {
-            message += 'لا توجد نتائج مسجّلة بعد! أجب على أسئلة المسابقة لتتصدر القائمة ✨';
+            message += 'لا توجد نتائج مسجّلة بعد! أجب على أسئلة المسابقة لتتصدر القائمة 🌿';
         } else {
             top.forEach((entry, i) => {
                 const badge = medals[i] || `${i + 1}.`;

@@ -48,7 +48,7 @@ function renderTasbeeh(state, Markup) {
     const phrase = PHRASES[state.phraseIdx] || PHRASES[0];
     const message =
         `<b>📿 المسبحة الإلكترونية</b>\n\n` +
-        `✨ <b>${phrase}</b>\n\n` +
+        `🌿 <b>${phrase}</b>\n\n` +
         `🔢 العدّاد الحالي: <b>${state.count}</b>\n` +
         `📅 تسبيحاتك اليوم: <b>${state.todayCount}</b>\n` +
         `🏆 الإجمالي الكلي: <b>${state.total}</b>`;

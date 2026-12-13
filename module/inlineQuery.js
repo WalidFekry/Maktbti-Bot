@@ -51,10 +51,10 @@ export function buildInlineResults(rawQuery) {
         results.push({
             type: 'article',
             id: `rand_name_${randName.id || randName.name}`,
-            title: `✨ من أسماء الله الحسنى: ${randName.name}`,
+            title: `🌿 من أسماء الله الحسنى: ${randName.name}`,
             description: randName.text.slice(0, 80),
             input_message_content: {
-                message_text: `<b>✨ ${randName.name}</b>\n\n${randName.text}\n\n@maktbti_bot`,
+                message_text: `<b>🌿 ${randName.name}</b>\n\n${randName.text}\n\n@maktbti_bot`,
                 parse_mode: 'HTML',
             },
         });
@@ -112,10 +112,10 @@ export function buildInlineResults(rawQuery) {
             results.push({
                 type: 'article',
                 id: `name_${nameCount}_${n.name}`,
-                title: `✨ ${n.name}`,
+                title: `🌿 ${n.name}`,
                 description: n.text.slice(0, 90),
                 input_message_content: {
-                    message_text: `<b>✨ ${n.name}</b>\n\n${n.text}\n\n@maktbti_bot`,
+                    message_text: `<b>🌿 ${n.name}</b>\n\n${n.text}\n\n@maktbti_bot`,
                     parse_mode: 'HTML',
                 },
             });

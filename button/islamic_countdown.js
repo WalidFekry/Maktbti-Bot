@@ -4,7 +4,7 @@ import { checkCardRateLimit, generateAyahCard } from '../module/cardStudio.js';
 
 const OCCASIONS = [
     { name: '🌙 شهر رمضان المبارك', iMonth: 9, iDay: 1 },
-    { name: '✨ ليلة 27 رمضان', iMonth: 9, iDay: 27 },
+    { name: '🌿 ليلة 27 رمضان', iMonth: 9, iDay: 27 },
     { name: '🎉 عيد الفطر المبارك', iMonth: 10, iDay: 1 },
     { name: '⛰️ يوم عرفة', iMonth: 12, iDay: 9 },
     { name: '🐑 عيد الأضحى المبارك', iMonth: 12, iDay: 10 },
