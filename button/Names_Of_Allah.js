@@ -1,41 +1,25 @@
 import fs from 'fs-extra';
 import path from 'path';
-import database_telegram from '../module/database_telegram.js';
+import { saveChatFromCtx } from '../module/database_telegram.js';
 import convertHTMLandCSSToImage from '../module/convertHTMLandCSSToImage.js';
+import escapeHtml from '../module/escapeHtml.js';
+import getPuppeteerLaunchOptions from '../module/puppeteerConfig.js';
 
+const __dirname = path.resolve();
+const config = fs.readJSONSync(path.join(__dirname, './config.json'));
+const Names_Of_Allah = fs.readJsonSync(path.join(__dirname, './files/json/Names_Of_Allah.json'));
 
 export default async (client, Markup) => {
+    const but_1 = [Markup.button.callback('🔄', 'Names_Of_Allah')];
+    const but_2 = [Markup.button.callback('الرجوع للقائمة الرئيسية 🏠', 'start')];
+    const button = Markup.inlineKeyboard([but_1, but_2]);
+    const puppeteerConfig = getPuppeteerLaunchOptions(config?.executablePath);
 
     client.action("Names_Of_Allah", async (ctx) => {
-
-        const __dirname = path.resolve();
-        const config = fs.readJSONSync(path.join(__dirname, './config.json'));
-        const Names_Of_Allah = fs.readJsonSync(path.join(__dirname, './files/json/Names_Of_Allah.json'));
-        const but_1 = [Markup.button.callback('🔄', 'Names_Of_Allah')];
-        const but_2 = [Markup.button.callback('الرجوع للقائمة الرئيسية 🏠', 'start')];
-        const button = Markup.inlineKeyboard([but_1, but_2]);
         const random = Names_Of_Allah[Math.floor(Math.random() * Names_Of_Allah.length)];
-        let message = `<b>الإسم: ${random.name}</b>\n\n`
-        message += `المعنى: ${random.text}\n\n`
-        await database_telegram({
-            id: ctx?.chat?.id,
-            username: ctx?.chat?.username,
-            name: ctx?.chat?.first_name ? ctx?.chat?.first_name : ctx?.chat?.last_name ? ctx?.chat?.last_name : ctx?.chat?.title,
-            type: ctx?.chat?.type,
-            message_id: ctx?.message?.message_id
-        }, client);
-
-        const puppeteerConfig = {
-            headless: "new", // تشغيل متصفح بدون واجهة رسومية
-            args: [
-                '--no-sandbox', // تجنب مشكلات التشغيل على Linux
-                '--disable-setuid-sandbox', // تجنب مشكلات التشغيل على Linux
-                '--disable-dev-shm-usage', // تجنب مشكلات الذاكرة المشتركة على Linux
-                '--disable-accelerated-2d-canvas', // تجنب مشكلات الرسومات على Linux
-                '--disable-gpu', // تجنب استخدام وحدة المعالجة الرسومية
-            ],
-            executablePath: config?.executablePath
-        };
+        let message = `<b>الإسم: ${random.name}</b>\n\n`;
+        message += `المعنى: ${random.text}\n\n`;
+        await saveChatFromCtx(ctx, client);
 
         const result = await convertHTMLandCSSToImage({
             htmlCode: `<!DOCTYPE html>
@@ -65,7 +49,7 @@ export default async (client, Markup) => {
                 </div>
             
                 <div id="username">
-                    ${ctx?.chat?.username ? `@${ctx?.chat?.username}` : ctx?.chat?.first_name ? ctx?.chat?.first_name : ctx?.chat?.last_name ? ctx?.chat?.last_name : ctx?.chat?.title}
+                    ${escapeHtml(ctx?.chat?.username ? `@${ctx?.chat?.username}` : ctx?.chat?.first_name ? ctx?.chat?.first_name : ctx?.chat?.last_name ? ctx?.chat?.last_name : ctx?.chat?.title)}
                 </div>
             
                 <div id="bot">

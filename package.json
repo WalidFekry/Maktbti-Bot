@@ -25,17 +25,14 @@
     "بوت_إسلامي"
   ],
   "dependencies": {
-    "express": "^4.18.2",
-    "fs-extra": "^11.1.1",
-    "moment-hijri": "^2.1.2",
-    "node-html-to-image": "^5.0.0",
-    "pug": "^3.0.2",
-    "puppeteer": "^22.6.4",
-    "puppeteer-cluster": "^0.24.0",
-    "telegraf": "^4.15.3",
-    "axios": "^1.12.2"
+    "axios": "^1.22.0",
+    "fs-extra": "^11.4.1",
+    "moment-hijri": "^3.0.0",
+    "node-html-to-image": "^6.2.0",
+    "puppeteer": "^26.1.0",
+    "telegraf": "^4.16.3"
   },
   "devDependencies": {
-    "nodemon": "^3.0.1"
+    "nodemon": "^3.1.14"
   }
 }

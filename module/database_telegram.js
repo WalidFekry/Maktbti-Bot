@@ -2,15 +2,36 @@ import fs from 'fs-extra';
 import path from 'path';
 import getBotPermissions from './getBotPermissions.js';
 
+/**
+ * Extracts chat metadata from a Telegraf context and persists it to the database.
+ * @param {object} ctx - Telegraf context.
+ * @param {object} [client] - Telegraf bot instance.
+ * @param {object} [extra] - Additional fields (e.g. EditPermissions, status, evenPost).
+ */
+export async function saveChatFromCtx(ctx, client, extra = {}) {
+    await database_telegram({
+        id: ctx?.chat?.id,
+        username: ctx?.chat?.username,
+        name: ctx?.chat?.first_name ?? ctx?.chat?.last_name ?? ctx?.chat?.title,
+        type: ctx?.chat?.type,
+        message_id: ctx?.message?.message_id,
+        ...extra,
+    }, client);
+}
+
 export default async function database_telegram(options, client) {
+    if (options?.id === undefined || options?.id === null || !/^-?\d+$/.test(String(options.id))) {
+        return;
+    }
+
     // Get the current working directory
     const __dirname = path.resolve();
+    const dbPath = path.join(__dirname, `./database/${options.id}.json`);
 
     // Check if the user's database file already exists
-    const create_db_user = fs.existsSync(path.join(__dirname, `./database/${options?.id}.json`));
+    const create_db_user = fs.existsSync(dbPath);
     // If the user's database file already exists, update the data
-    const db_user = fs.existsSync(path?.join(__dirname, `./database/${options?.id}.json`)) ?
-    fs.readJsonSync(path.join(__dirname, `./database/${options?.id}.json`)) : {};
+    const db_user = create_db_user ? fs.readJsonSync(dbPath) : {};
 
     let permissions
 

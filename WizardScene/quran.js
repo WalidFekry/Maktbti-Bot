@@ -98,7 +98,7 @@ export default new Scenes.WizardScene(
                     if (body === String(item?.id) || item?.name?.includes(body)) {
 
                         readerAudio = false
-                        let FileSize = await getFileSize(item?.link);
+                        let FileSize = await getFileSize(item?.link).catch(() => null);
 
                         let message = `▪️ <b>القارئ:</b> ${reader?.name} \n`
                         message += `▪️ <b>الرواية:</b> ${reader?.rewaya} \n`
@@ -108,7 +108,7 @@ export default new Scenes.WizardScene(
                         message += `▪️ <b>مكان النزول:</b> ${item?.descent} | ${item?.descent_english}`
 
 
-                        if (FileSize.split('.')[0] >= 20 && FileSize.split(' ')[1] === 'MB') {
+                        if (FileSize && Number(FileSize.split('.')[0]) >= 20 && FileSize.split(' ')[1] === 'MB') {
 
                             message += `\n▪️ <b>رابط ملف الصوت:</b> \n\n${item?.link}`
                             await ctx.reply(message, {

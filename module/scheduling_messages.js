@@ -6,13 +6,9 @@ import tafseerMouaser from "./tafseerMouaser/index.js";
 import Hijri from "./Hijri/index.js";
 import error_handling from "./error_handling.js";
 import axios from "axios";
+import { sleep, createBroadcastQueue } from "./broadcastUtils.js";
 
 const ADMIN_ID = 351688450;
-
-// ✅ دالة انتظار عامة
-function sleep(ms) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
 
 // ✅ فحص صلاحية الفيديو
 async function isValidVideo(url) {
@@ -28,7 +24,7 @@ async function isValidVideo(url) {
 // ✅ معرفة حجم الملف (بـ MB)
 async function getFileSize(url) {
   try {
-    const response = await axios.head(url);
+    const response = await axios.head(url, { timeout: 10000 });
     const size = response.headers["content-length"];
     if (!size) return "0 MB";
     return `${(size / (1024 * 1024)).toFixed(1)} MB`;
@@ -56,7 +52,7 @@ async function sendMediaWithRetry(
     const code = error.response?.error_code;
 
     // 🔁 التعامل مع Rate Limit
-    if (code === 429 || desc.includes("Too Many Requests")) {
+    if ((code === 429 || desc.includes("Too Many Requests")) && attempt < 5) {
       const retryAfter = (error.response.parameters?.retry_after || 5) * 1000;
       console.warn(`⚠️ Rate limit hit. Waiting ${retryAfter / 1000}s...`);
       await sleep(retryAfter);
@@ -71,7 +67,7 @@ async function sendMediaWithRetry(
     }
 
     // ⏳ إعادة المحاولة لو Timeout
-    if (code === 504 || desc.includes("Timeout")) {
+    if ((code === 504 || desc.includes("Timeout")) && attempt < 5) {
       console.log(`⏳ Timeout... retrying in 5s`);
       await sleep(5000);
       return sendMediaWithRetry(
@@ -143,7 +139,7 @@ async function broadcastOptimized(client, users, fn, label = "event") {
     for (let j = 0; j < batch.length; j += PARALLEL_LIMIT) {
       const group = batch.slice(j, j + PARALLEL_LIMIT);
 
-      const results = await Promise.allSettled(
+      await Promise.allSettled(
         group.map(async (u) => {
           try {
             await fn(u);
@@ -203,34 +199,7 @@ async function broadcastOptimized(client, users, fn, label = "event") {
 }
 
 // 🧠 نظام انتظار للإرسال (Queue)
-let isBroadcasting = false;
-let broadcastQueue = [];
-
-async function safeBroadcast(label, fn) {
-  if (isBroadcasting) {
-    console.log(`🕒 Waiting in queue: ${label}`);
-    broadcastQueue.push({ label, fn });
-    return;
-  }
-
-  isBroadcasting = true;
-  console.log(`🚀 Starting broadcast: ${label}`);
-
-  try {
-    await fn(); // تنفيذ المهمة
-  } catch (err) {
-    console.error(`❌ Broadcast failed: ${label}`, err);
-  }
-
-  isBroadcasting = false;
-
-  // 🔁 لو فيه مهام في الانتظار
-  if (broadcastQueue.length > 0) {
-    const next = broadcastQueue.shift();
-    console.log(`➡️ Next queued broadcast: ${next.label}`);
-    await safeBroadcast(next.label, next.fn);
-  }
-}
+const safeBroadcast = createBroadcastQueue();
 
 // ✅ الجدولة الأساسية
 export default async function scheduling_messages(client) {
@@ -352,6 +321,11 @@ else if (time_video.includes(time)) {
         path.join(__dirname, "./tafseerMouaser.jpeg")
       ).catch((e) => console.log(e));
 
+      if (!TFSMouaser?.buffer) {
+        console.warn("⚠️ Failed to generate tafseer image, skipping broadcast.");
+        return;
+      }
+
       let message = `ـ ❁ …\n\n\nسورة <b>${TFSMouaser?.sura}</b> الآية: ${TFSMouaser?.ayahID}\n\n`;
       message += `<b>${TFSMouaser?.ayah}</b>\n\n${TFSMouaser?.tafseer}`;
       await safeBroadcast("time_tafseer", async () => {
@@ -377,6 +351,11 @@ else if (time_video.includes(time)) {
       const Hijri_ = await Hijri(path.join(__dirname, "./Hijri.jpeg")).catch(
         (e) => console.log(e)
       );
+
+      if (!Hijri_?.buffer) {
+        console.warn("⚠️ Failed to generate Hijri image, skipping broadcast.");
+        return;
+      }
 
       let message = "#التقويم_الهجري 📅\n\n";
       message += `#${Hijri_?.today} | #${Hijri_.todayEn}\n`;

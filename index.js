@@ -58,6 +58,9 @@ async function teleAltaqwaa() {
         await error_handling(error, client);
     });
 
+    process.once('SIGINT', () => client.stop('SIGINT'));
+    process.once('SIGTERM', () => client.stop('SIGTERM'));
+
 }
 
 await teleAltaqwaa().catch(e => console.log(e));

@@ -1,6 +1,7 @@
 import nodeHtmlToImage from 'node-html-to-image'
 import fs from 'fs-extra';
 import path from "node:path";
+import getPuppeteerLaunchOptions from '../puppeteerConfig.js';
 
 export default async function eid_al_adha_generator(CONTENT, FILE_PATH, executablePath) {
 
@@ -12,20 +13,11 @@ export default async function eid_al_adha_generator(CONTENT, FILE_PATH, executab
         return await nodeHtmlToImage({
             html: Template,
             puppeteerArgs: {
-                headless: "new",
-                args: [
-                    '--no-sandbox',
-                    '--disable-setuid-sandbox',
-                    '--disable-dev-shm-usage',
-                    '--disable-accelerated-2d-canvas',
-                    '--disable-gpu',
-                ],
-                executablePath: executablePath,
+                ...getPuppeteerLaunchOptions(executablePath),
                 defaultViewport: {
                     width: 1284,
                     height: 1749,
                 },
-
             },
             waitUntil: "networkidle2",
             content: { Content: CONTENT, imageSource: imageURI },

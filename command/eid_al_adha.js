@@ -42,7 +42,7 @@ export default async function eid_al_adha(client, config) {
     // Function to check if the command is sent by the bot owner
     function isBotOwner(ctx) {
         const BOT_OWNER_USERNAME = config.BOT_OWNER_USERNAME; // Replace with your bot's username
-        const commandSenderUsername = ctx.message.from.username.toLowerCase();
-        return commandSenderUsername === BOT_OWNER_USERNAME.toLowerCase();
+        const commandSenderUsername = ctx?.message?.from?.username?.toLowerCase();
+        return Boolean(commandSenderUsername && BOT_OWNER_USERNAME && commandSenderUsername === BOT_OWNER_USERNAME.toLowerCase());
     }
 }

@@ -29,11 +29,11 @@ function loadBadWords() {
     return badWords;
 }
 
+const badWords = loadBadWords();
+
 // استخدام الدالة checkForBadWords لفحص النص عن وجود كلمات سيئة
 
 export default function checkForBadWords(text) {
-
-    const badWords = loadBadWords();
     // إلقاء نظرة على الكلمات السيئة المحملة والتحقق مما إذا كانت الكلمات السيئة موجودة في النص
     const foundBadWords = [];
     const inputWords = text.trim().toLowerCase().split(/\s+/);

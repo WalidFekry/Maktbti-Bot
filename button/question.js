@@ -1,22 +1,13 @@
-import database_telegram from '../module/database_telegram.js';
+import { saveChatFromCtx } from '../module/database_telegram.js';
 import path from 'path';
 import qimg from '../module/qimg/qimg.js';
 
 export default async (client, Markup) => {
-
-    let buttons = [];
-
     client.action("question", async (ctx) => {
         try {
             const __dirname = path.resolve();
 
-            await database_telegram({
-                id: ctx?.chat?.id,
-                username: ctx?.chat?.username,
-                name: ctx?.chat?.first_name ? ctx?.chat?.first_name : ctx?.chat?.last_name ? ctx?.chat?.last_name : ctx?.chat?.title,
-                type: ctx?.chat?.type,
-                message_id: ctx?.message?.message_id
-            }, client);
+            await saveChatFromCtx(ctx, client);
 
             const Qimg = await qimg();
 
@@ -26,8 +17,6 @@ export default async (client, Markup) => {
                 const correctAnswerIndex = Qimg.answers.findIndex(answer => answer.t === 1);
                 const questionTEXT = `questionTEXT${Qimg.divID}`;
                 const questionAUDIO = `questionAUDIO${Qimg.divID}`;
-                buttons.push(questionTEXT);
-                buttons.push(questionAUDIO);
 
                 const but_1 = [Markup.button.callback('🔄', 'question')];
                 const but_2 = [Markup.button.callback('صوت 🔊', questionAUDIO), Markup.button.callback('نص 📝', questionTEXT)];

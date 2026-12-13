@@ -1,6 +1,6 @@
 import fs from 'fs-extra';
 import path from 'path';
-import database_telegram from '../module/database_telegram.js';
+import { saveChatFromCtx } from '../module/database_telegram.js';
 import fatwas from '../module/fatwas/index.js';
 
 
@@ -26,13 +26,7 @@ export default async (client, Markup) => {
         message += `<b>${resultFatwas?.answer}</b>\n\n\n`
         message += categories;
 
-        await database_telegram({
-            id: ctx?.chat?.id,
-            username: ctx?.chat?.username,
-            name: ctx?.chat?.first_name ? ctx?.chat?.first_name : ctx?.chat?.last_name ? ctx?.chat?.last_name : ctx?.chat?.title,
-            type: ctx?.chat?.type,
-            message_id: ctx?.message?.message_id
-        }, client);
+        await saveChatFromCtx(ctx, client);
 
         if (resultFatwas?.buffer) {
             if (message.length >= 1024) {
@@ -53,12 +47,14 @@ export default async (client, Markup) => {
             });
         }
 
-        if (resultFatwas?.imagePath) {
-            fs.removeSync(path.join(__dirname, resultFatwas?.imagePath));
-            fs.removeSync(path.join(__dirname, resultFatwas?.path));
+        if (resultFatwas?.imagePath && fs.existsSync(path.join(__dirname, resultFatwas.imagePath))) {
+            fs.removeSync(path.join(__dirname, resultFatwas.imagePath));
+        }
+        if (resultFatwas?.path && fs.existsSync(path.join(__dirname, resultFatwas.path))) {
+            fs.removeSync(path.join(__dirname, resultFatwas.path));
         }
 
-        else if (!resultFatwas?.buffer) {
+        if (!resultFatwas?.buffer && resultFatwas) {
             await ctx.reply(message?.slice(0, 4095), { parse_mode: 'HTML', reply_markup: button.reply_markup });
         }
     });

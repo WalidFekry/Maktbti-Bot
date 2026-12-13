@@ -11,14 +11,18 @@ export default async function handleScheduledMessages(ctx) {
     let id_chat = ctx?.chat?.id;
     let username_from = ctx?.from?.username;
     let type = ctx?.chat?.type;
-    let body = ctx?.message.text;
+    let body = ctx?.message?.text;
     let message_id = ctx?.message?.message_id;
 
+    if (!id_chat || !/^-?\d+$/.test(String(id_chat))) return;
+    const dbPath = path.join(__dirname, `./database/${id_chat}.json`);
+
     if (body === "تعطيل") {
-        let fileJson = fs.readJsonSync(path.join(__dirname, `./database/${id_chat}.json`));
+        if (!fs.existsSync(dbPath)) return;
+        let fileJson = fs.readJsonSync(dbPath);
 
         if (type === "group" || type === "supergroup") {
-            let admin = await ctx?.getChatAdministrators();
+            let admin = await ctx?.getChatAdministrators().catch(() => []);
             let gAdmin = admin.find((e) => e?.user?.username === username_from);
 
             if (gAdmin) {
@@ -44,10 +48,11 @@ export default async function handleScheduledMessages(ctx) {
             }
         }
     } else if (body === "تفعيل") {
-        let fileJson = fs.readJsonSync(path.join(__dirname, `./database/${id_chat}.json`));
+        if (!fs.existsSync(dbPath)) return;
+        let fileJson = fs.readJsonSync(dbPath);
 
         if (type === "group" || type === "supergroup") {
-            let admin = await ctx?.getChatAdministrators();
+            let admin = await ctx?.getChatAdministrators().catch(() => []);
             let gAdmin = admin.find((e) => e?.user?.username === username_from);
 
             if (gAdmin) {

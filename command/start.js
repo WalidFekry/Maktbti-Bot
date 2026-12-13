@@ -1,23 +1,22 @@
-import database_telegram from '../module/database_telegram.js';
+import { saveChatFromCtx } from '../module/database_telegram.js';
 import get_database_telegram from '../module/get_database_telegram.js';
+import escapeHtml from '../module/escapeHtml.js';
+import createStartKeyboard from '../module/startMenu.js';
 
-export default async function end(client, Markup) {
-
+export default async function start(client, Markup) {
     client.start(async (ctx) => {
-
-        const id_from = ctx?.from?.id;
-        const id_chat = ctx?.chat?.id;
-        const username_from = ctx?.from?.username;
         const username_chat = ctx?.chat?.username;
-        const name_from = ctx?.from?.first_name ?? ctx?.from?.last_name ?? undefined;
         const name_chat = ctx?.chat?.first_name ?? ctx?.chat?.last_name ?? ctx?.chat?.title;
         const name_bot = ctx?.botInfo?.first_name;
-        const type = ctx?.chat?.type;
         const message_id = ctx?.message?.message_id;
-        const getUserAll = await get_database_telegram("all");
-        const getSupergroup = await get_database_telegram("supergroup");
-        const getChannel = await get_database_telegram("channel");
-        let message = `مرحباً بك يا ${name_chat ? name_chat : `@${username_chat}`} في  ${name_bot} 👋 \n\n`
+        const [getUserAll, getSupergroup, getChannel] = await Promise.all([
+            get_database_telegram("all"),
+            get_database_telegram("supergroup"),
+            get_database_telegram("channel"),
+        ]);
+        const safeDisplayName = escapeHtml(name_chat ? name_chat : `@${username_chat}`);
+        const safeBotName = escapeHtml(name_bot);
+        let message = `مرحباً بك يا ${safeDisplayName} في  ${safeBotName} 👋 \n\n`
         message += 'يقدم هذا البوت العديد من الخدمات التي يحتاجها المسلم في يومه 🌸\n\n'
         message += '1- القرآن الكريم 📖 \n'
         message += '2- الأذكار 📿 \n'
@@ -42,26 +41,9 @@ export default async function end(client, Markup) {
         message += 'لإيقاف النشر التلقائي ارسل كلمة "تعطيل" 🚫\n \n'
         message += 'قم بالتنقل بين الخدمات بالضغط على الازرار التي بالأسفل 🔘 ⬇️'
 
-        await database_telegram( 
-            {
-                id: id_chat,
-                username: username_chat,
-                name: name_chat,
-                type: type,
-                message_id: message_id,
-                EditPermissions: true
-            },
-            client
-        );
+        await saveChatFromCtx(ctx, client, { EditPermissions: true });
 
-        const but_1 = [Markup.button.callback('قرآن كريم 📖', 'quran'), Markup.button.callback('حصن المسلم 🏰', 'hisnmuslim')];
-        const but_2 = [Markup.button.callback('أذكار 📿', 'adhkar'), Markup.button.callback('بطاقات 🎴', 'albitaqat')];
-        const but_3 = [Markup.button.callback('فيديو 🎥', 'video'), Markup.button.callback('صور 🖼️', 'photo')];
-        const but_4 = [Markup.button.callback('آية وتفسير 🌾', 'tafseer'), Markup.button.callback('أسماء الله الحسنى ✨', 'Names_Of_Allah')];
-        const but_5 = [Markup.button.callback('التاريخ الهجري 📅', 'Hijri'), Markup.button.callback('فتاوى ابن باز 🔊', 'fatwas')];
-        const but_6 = [Markup.button.callback('الرقية الشرعية 🌸', 'roqia'),Markup.button.callback('اسئلة دينية ⁉️', 'question')];
-        const but_7 = [Markup.button.callback('معلومات حول البوت ℹ️', 'info'),Markup.button.callback('مشاركة البوت 🔃', 'share')];
-        const button = Markup.inlineKeyboard([but_1, but_2, but_3, but_4, but_5, but_6, but_7]);
+        const button = createStartKeyboard(Markup);
 
         await ctx.reply(message, { parse_mode: 'HTML', reply_markup: button.reply_markup, reply_to_message_id: message_id });
     });

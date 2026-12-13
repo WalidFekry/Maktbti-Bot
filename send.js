@@ -44,14 +44,15 @@ async function sendMessageWithRetry(chatId, message) {
     await sendMediaWithRetry(chatId, message, 'sendMessage');
 }
 
-async function sendMediaWithRetry(chatId, media, method, caption) {
+async function sendMediaWithRetry(chatId, media, method, caption, attempt = 1) {
     try {
         await client.telegram[method](chatId, media, { parse_mode: 'HTML', caption });
     } catch (error) {
-        if (error.response && error.response.ok === false && error.response.error_code === 504) {
+        if (error.response && error.response.ok === false && error.response.error_code === 504 && attempt < 5) {
             // Timeout de red, reintentar después de un retraso (por ejemplo, 5 segundos)
             console.log("Timeout de red, reintentar después de un retraso (por ejemplo, 5 segundos)");
-            setTimeout(() => sendMediaWithRetry(chatId, media, method, caption), 5000);
+            await new Promise((resolve) => setTimeout(resolve, 5000));
+            return sendMediaWithRetry(chatId, media, method, caption, attempt + 1);
         } else {
             // Manejar otros errores
             await error_handling(error, client);

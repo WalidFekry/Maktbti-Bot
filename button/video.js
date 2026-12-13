@@ -1,4 +1,4 @@
-import database_telegram from '../module/database_telegram.js';
+import { saveChatFromCtx } from '../module/database_telegram.js';
 
 export default async (client, Markup) => {
 
@@ -28,17 +28,7 @@ export default async (client, Markup) => {
             const videoUrl = randomVideo.full_path;
 
             // 2) حفظ بيانات المستخدم في الداتابيز
-            await database_telegram({
-                id: ctx?.chat?.id,
-                username: ctx?.chat?.username,
-                name: ctx?.chat?.first_name
-                    ? ctx?.chat?.first_name
-                    : ctx?.chat?.last_name
-                        ? ctx?.chat?.last_name
-                        : ctx?.chat?.title,
-                type: ctx?.chat?.type,
-                message_id: ctx?.message?.message_id
-            }, client);
+            await saveChatFromCtx(ctx, client);
 
             // 3) إرسال الفيديو للمستخدم
             await ctx.replyWithVideo(

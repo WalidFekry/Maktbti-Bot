@@ -1,5 +1,5 @@
 import path from "path";
-import database_telegram from "../module/database_telegram.js";
+import { saveChatFromCtx } from "../module/database_telegram.js";
 import Hijri from "../module/Hijri/index.js";
 
 export default async (client, Markup) => {
@@ -8,6 +8,8 @@ export default async (client, Markup) => {
     const Hijri_ = await Hijri(path.join(__dirname, "./Hijri.jpeg")).catch((e) =>
       console.log(e)
     );
+
+    if (!Hijri_) return;
 
     const but_1 = [Markup.button.callback("🔄", "Hijri")];
     const but_2 = [Markup.button.callback("الرجوع للقائمة الرئيسية 🏠", "start")];
@@ -26,20 +28,7 @@ export default async (client, Markup) => {
       .replace(/&nbsp;/gi, " ")
       .replace(/<(?!\/?(b|strong|i|em|u|ins|s|strike|del|a|code|pre|blockquote)\b)[^>]*>/gi, "");
 
-    await database_telegram(
-      {
-        id: ctx?.chat?.id,
-        username: ctx?.chat?.username,
-        name: ctx?.chat?.first_name
-          ? ctx?.chat?.first_name
-          : ctx?.chat?.last_name
-          ? ctx?.chat?.last_name
-          : ctx?.chat?.title,
-        type: ctx?.chat?.type,
-        message_id: ctx?.message?.message_id,
-      },
-      client
-    );
+    await saveChatFromCtx(ctx, client);
 
     if (Hijri_) {
       await ctx.replyWithPhoto(

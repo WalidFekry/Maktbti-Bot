@@ -1,6 +1,7 @@
 import fs from "fs-extra";
 import path from 'path';
 import filterSpan from '../filterSpan.js';
+import escapeHtml from '../escapeHtml.js';
 
 
 export default async function CrateHtml(username) {
@@ -83,7 +84,7 @@ export default async function CrateHtml(username) {
     
         <div id="bottom">
             <p id="group">
-                ${username}
+                ${escapeHtml(username)}
             </p>
         
             <p id="bot">

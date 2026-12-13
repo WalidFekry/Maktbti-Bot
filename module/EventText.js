@@ -1,6 +1,6 @@
 import fs from 'fs-extra';
 import path from 'path';
-import database_telegram from './database_telegram.js';
+import { saveChatFromCtx } from './database_telegram.js';
 import handleScheduledMessages from './handleScheduledMessages.js';
 import { message } from 'telegraf/filters';
 import checkForBadWords from './checkForBadWords.js';
@@ -14,21 +14,13 @@ export default async function EventText(client) {
         let id_from = ctx?.from?.id;
         let id_chat = ctx?.chat?.id;
         let username_from = ctx?.from?.username;
-        let username_chat = ctx?.chat?.username;
         let name_from = ctx?.from?.first_name ? ctx?.from?.first_name : ctx?.from?.last_name ? ctx?.from?.last_name : undefined;
-        let name_chat = ctx?.chat?.first_name ? ctx?.chat?.first_name : ctx?.chat?.last_name ? ctx?.chat?.last_name : ctx?.chat?.title;
         let type = ctx?.chat?.type;
         let message_id = ctx?.message?.message_id;
         let body = ctx?.message?.text;
         let foundBadWords = checkForBadWords(body);
 
-        await database_telegram({
-            id: id_chat,
-            username: username_chat,
-            name: name_chat,
-            type: type,
-            message_id: message_id
-        }, client);
+        await saveChatFromCtx(ctx, client);
 
         // تفعيل البوت او ايقاف التفعيل 
         await handleScheduledMessages(ctx);

@@ -34,8 +34,7 @@ export default async function convertHTMLandCSSToImage(options) {
     };
 
     try {
-        browser = await puppeteer.launch(options?.puppeteerConfig)
-            .catch(e => console.log('Error: browser is not launch ', e));
+        browser = await puppeteer.launch(options?.puppeteerConfig);
         page = await browser.newPage();
 
         for (let retryCount = 0; retryCount < options.retryLimit; retryCount++) {
@@ -88,10 +87,10 @@ export default async function convertHTMLandCSSToImage(options) {
         console.error(result.message);
     } finally {
         if (page) {
-            await page.close();
+            try { await page.close(); } catch { /* ignore */ }
         }
         if (browser) {
-            await browser.close();
+            try { await browser.close(); } catch { /* ignore */ }
         }
     }
 

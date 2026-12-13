@@ -14,18 +14,22 @@ export default async function get_database_telegram(type) {
     const result = [];
 
     for (const file of databaseFiles) {
-        const id = file.split('.json')[0];
-        const chatJson = fs.readJsonSync(path.join(databasePath, file));
-        if (chatJson?.type === type || type === 'all') {
-            result.push({
-                id: chatJson?.id,
-                username: chatJson?.username,
-                name: chatJson?.name,
-                type: chatJson?.type,
-                status: chatJson?.status,
-                evenPost: chatJson?.evenPost,
-                permissions: chatJson?.permissions
-            });
+        if (!file.endsWith('.json')) continue;
+        try {
+            const chatJson = fs.readJsonSync(path.join(databasePath, file));
+            if (chatJson?.type === type || type === 'all') {
+                result.push({
+                    id: chatJson?.id,
+                    username: chatJson?.username,
+                    name: chatJson?.name,
+                    type: chatJson?.type,
+                    status: chatJson?.status,
+                    evenPost: chatJson?.evenPost,
+                    permissions: chatJson?.permissions
+                });
+            }
+        } catch (err) {
+            console.warn(`Failed to read database file ${file}:`, err.message);
         }
     }
 

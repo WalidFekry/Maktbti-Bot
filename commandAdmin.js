@@ -1,10 +1,7 @@
 // commandAdmin.js
 import error_handling from "./module/error_handling.js";
 import get_database_telegram from "./module/get_database_telegram.js";
-
-function sleep(ms) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
+import { sleep, createBroadcastQueue } from "./module/broadcastUtils.js";
 
 // ✅ Retry
 async function sendWithRetry(client, method, chatId, payload, attempt = 1) {
@@ -111,33 +108,7 @@ async function broadcastOptimized(client, users, sendFn, label = "manual") {
 }
 
 // ✅ Queue
-let isBroadcasting = false;
-let queue = [];
-
-async function safeBroadcast(label, fn) {
-  if (isBroadcasting) {
-    console.log(`🕒 Queued: ${label}`);
-    queue.push({ label, fn });
-    return;
-  }
-
-  isBroadcasting = true;
-  console.log(`🚀 Start: ${label}`);
-
-  try {
-    await fn();
-  } catch (e) {
-    console.error(`❌ Error in ${label}`, e);
-  }
-
-  isBroadcasting = false;
-
-  if (queue.length > 0) {
-    const next = queue.shift();
-    console.log(`➡️ Next: ${next.label}`);
-    await safeBroadcast(next.label, next.fn);
-  }
-}
+const safeBroadcast = createBroadcastQueue();
 
 // ✅ استخراج الميديا
 function extractMedia(ctx, type) {

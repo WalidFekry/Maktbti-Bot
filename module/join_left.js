@@ -9,17 +9,12 @@ export default async function join_left(client) {
     client.on("my_chat_member", async (ctx) => {
         // الحصول على مسار المجلد الحالي
         const __dirname = path.resolve();
-        const id_from = ctx?.from?.id;
         const id_chat = ctx?.chat?.id;
         const username_chat = ctx?.chat?.username;
-        const name_from = ctx?.from?.first_name || ctx?.from?.last_name;
         const name_chat = ctx?.chat?.first_name || ctx?.chat?.last_name || ctx?.chat?.title;
         const type = ctx?.chat?.type;
         const new_chat_member = ctx?.update?.my_chat_member?.new_chat_member;
         const status = new_chat_member?.status;
-        const can = Object.fromEntries(
-            Object.entries(new_chat_member).filter(([key]) => key.startsWith('can'))
-        );
         const existsSync = fs.existsSync(path.join(__dirname, `./database/${id_chat}.json`));
 
         if (status === 'member' || status === 'administrator') {

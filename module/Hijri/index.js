@@ -2,6 +2,7 @@ import { launch } from 'puppeteer';
 import fs from 'fs-extra';
 import path from 'path';
 import CrateHtml from './CrateHtml.js';
+import getPuppeteerLaunchOptions from '../puppeteerConfig.js';
 
 /**
  * القائمة Hijri_calendar هي وظيفة لالتقاط صورة لتقويم هجري وحفظها في ملف.
@@ -23,56 +24,40 @@ export default async function Hijri_calendar(filename) {
     let config = fs.readJSONSync(path.join(__dirname, './config.json'));
 
     // خيارات تشغيل المتصفح
-    let launchOptions = {
-      headless: "new",
-      args: ['--start-maximized', '--no-sandbox', '--disable-setuid-sandbox'],
-      executablePath: config?.executablePath
-    };
+    const launchOptions = getPuppeteerLaunchOptions(config?.executablePath, ['--start-maximized']);
 
     // إطلاق المتصفح
-    browser = await launch(launchOptions).catch(e => console.log('Error: browser is not launch ', e));
+    browser = await launch(launchOptions);
 
     // إنشاء صفحة جديدة
-    let page = await browser?.newPage();
-
-    // انتظار تحميل الصور
-    await page.evaluate(async () => {
-      const selectors = Array.from(document.querySelectorAll("img"));
-      await Promise.all(selectors.map(img => {
-        if (img.complete) return;
-        return new Promise((resolve, reject) => {
-          img.addEventListener('load', resolve);
-          img.addEventListener('error', reject);
-        });
-      }));
-    });
+    let page = await browser.newPage();
 
     // تعيين حجم العرض للصفحة
-    await page?.setViewport({ width: 900, height: 100 });
+    await page.setViewport({ width: 900, height: 100 });
 
     // التوجه إلى صفحة التقويم الهجري المحلية
-    await page?.goto(`file://${path.join(__dirname, './module/Hijri/index.html')}`, {
+    await page.goto(`file://${path.join(__dirname, './module/Hijri/index.html')}`, {
       waitUntil: 'networkidle0',
       timeout: 600000
     });
 
     // التقاط صورة للصفحة بالكامل
-    let scre = await page?.screenshot({ path: filename, fullPage: true, quality: 100 });
+    let scre = await page.screenshot({ path: filename, fullPage: true, quality: 100 });
 
     // تمكين ذاكرة التخزين المؤقتة للصفحة
-    await page?.setCacheEnabled(true);
-
-    // إغلاق المتصفح
-    await browser?.close();
+    await page.setCacheEnabled(true);
 
     return {
       ...Html,
       buffer: scre
     };
   } catch (error) {
+    console.log('Error in Hijri_calendar:', error);
     return undefined;
   } finally {
     // إغلاق المتصفح في حالة الخطأ أو النجاح
-    await browser?.close();
+    if (browser) {
+      try { await browser.close(); } catch { /* ignore */ }
+    }
   }
 }

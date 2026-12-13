@@ -14,6 +14,9 @@ export default async function getFileSize(url) {
         try {
             if (url.startsWith('https://') || url.startsWith('http://')) {
                 let req = url.startsWith('https://') ? https.get(url) : http.get(url);
+                req.setTimeout(10000, () => {
+                    req.destroy(new Error('Request timed out'));
+                });
                 req.once("response", async r => {
                     let c = parseInt(r.headers['content-length']);
                     if (!isNaN(c) && r.statusCode === 200) res(formatBytes(c));
@@ -21,10 +24,10 @@ export default async function getFileSize(url) {
                 });
                 req.once("error", async e => rej(e));
             } else {
-                console.log('خطأ: يجب أن يكون العنوان http أو https');
+                rej(new Error('خطأ: يجب أن يكون العنوان http أو https'));
             }
         } catch (error) {
-            console.log(error);
+            rej(error);
         }
     });
 }

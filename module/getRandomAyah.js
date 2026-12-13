@@ -1,23 +1,11 @@
 import fs from 'fs-extra';
 import path from 'path';
 
-export default async function getRandomAyah() {
+const __dirname = path.resolve();
+const tafseerMouaser = fs.readJSONSync(path.join(__dirname, './files/json/tafseerMouaser.json'));
+const quran = fs.readJSONSync(path.join(__dirname, './files/json/quran.json'));
 
-    /**
-     * حل المسار الحالي باستخدام path.resolve()
-     */
-    let __dirname = path.resolve();
-    
-    /**
-     * قراءة ملف JSON للتفسير الموسع
-     */
-    let tafseerMouaser = fs.readJSONSync(path.join(__dirname, './files/json/tafseerMouaser.json'));
-    
-    /**
-     * قراءة ملف JSON للقرآن
-     */
-    let quran = fs.readJSONSync(path.join(__dirname, './files/json/quran.json'));
-    
+export default async function getRandomAyah() {
     /**
      * اختيار عشوائي من التفسير الميسر
      */
