@@ -4,7 +4,7 @@ import escapeHtml from '../module/escapeHtml.js';
 
 export default async function channelBrandingButton(client, Markup) {
     client.action('channel_branding', async (ctx) => {
-        await ctx.answerCbQuery().catch(() => {});
+        await ctx.answerCbQuery().catch(() => { });
         await saveChatFromCtx(ctx, client);
         const record = readChatRecord(ctx?.chat?.id) || {};
         const current = record.customSignature;
@@ -12,7 +12,7 @@ export default async function channelBrandingButton(client, Markup) {
         const message =
             '<b>📢 تخصيص توقيع القناة / الاسم على البطاقات</b>\n\n' +
             `التوقيع الحالي: <b>${current ? escapeHtml(current) : 'الافتراضي (اسمك أو معرفك)'}</b>\n\n` +
-            'يمكنك تعيين اسم قناتك أو معرفها (مثلاً <code>@my_channel</code>) ليظهر تلقائياً أسفل البطاقات التي تصممها.';
+            'يمكنك تعيين اسم قناتك أو معرفها (مثلاً <code>@Walid_Fekry</code>) ليظهر تلقائياً أسفل البطاقات التي تصممها.';
 
         const keyboard = Markup.inlineKeyboard([
             [Markup.button.callback('✏️ تعيين / تغيير التوقيع', 'branding_set')],
@@ -24,7 +24,7 @@ export default async function channelBrandingButton(client, Markup) {
     });
 
     client.action('branding_set', async (ctx) => {
-        await ctx.answerCbQuery().catch(() => {});
+        await ctx.answerCbQuery().catch(() => { });
         await ctx.scene.enter('channel_branding');
     });
 
@@ -32,7 +32,7 @@ export default async function channelBrandingButton(client, Markup) {
         updateChatRecord(ctx?.chat?.id, (data) => {
             delete data.customSignature;
         });
-        await ctx.answerCbQuery('♻️ تم استعادة التوقيع الافتراضي').catch(() => {});
+        await ctx.answerCbQuery('♻️ تم استعادة التوقيع الافتراضي').catch(() => { });
         await ctx.reply('✅ تم استعادة التوقيع الافتراضي بنجاح.');
     });
 }

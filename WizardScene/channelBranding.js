@@ -9,7 +9,7 @@ export default new Scenes.WizardScene(
     'channel_branding',
     async (ctx) => {
         await ctx.reply(
-            '<b>📢 أدخل التوقيع الجديد</b> (مثلاً: <code>@my_channel</code> أو <code>قناة النور الإسلامية</code> — بحد أقصى 40 حرفاً):',
+            '<b>📢 أدخل التوقيع الجديد</b> (مثلاً: <code>@Walid_Fekry</code> أو <code>قناة مكتبتي</code> — بحد أقصى 40 حرفاً):',
             { parse_mode: 'HTML', reply_markup: backButton.reply_markup }
         );
         return ctx.wizard.next();
