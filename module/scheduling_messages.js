@@ -91,7 +91,9 @@ async function sendMediaWithRetry(
       desc.includes("need administrator rights") ||
       desc.includes("not enough rights") ||
       desc.includes("have no rights to send") ||
-      desc.includes("CHAT_WRITE_FORBIDDEN")
+      desc.includes("CHAT_WRITE_FORBIDDEN") ||
+      desc.includes("bot is not a member") ||
+      desc.includes("channel direct messages topic")
     ) {
       const removed = removeDeadChat(chatId);
       console.log(`🚫 Skipped ${chatId}${removed ? " (removed from DB)" : ""}: ${desc}`);
