@@ -29,6 +29,7 @@ import khatma from './khatma.js';
 import prayerTimes from './prayer_times.js';
 import surahOverview from './surah_overview.js';
 import dailyMission from './daily_mission.js';
+import quote from './quote.js';
 
 export default async function button(client, Markup) {
     try {
@@ -61,6 +62,7 @@ export default async function button(client, Markup) {
         await fridaySunan(client, Markup);
         await surahOverview(client, Markup);
         await dailyMission(client, Markup);
+        await quote(client, Markup);
         await notificationSettings(client, Markup);
         await cardStudio(client, Markup);
     } catch (error) {
