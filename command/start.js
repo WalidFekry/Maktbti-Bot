@@ -2,21 +2,19 @@ import { saveChatFromCtx } from '../module/database_telegram.js';
 import get_database_telegram from '../module/get_database_telegram.js';
 import escapeHtml from '../module/escapeHtml.js';
 import createStartKeyboard from '../module/startMenu.js';
-import { updateChatRecord } from '../module/userPrefs.js';
+import { updateChatRecord, getDisplayName } from '../module/userPrefs.js';
 import { renderGroupKhatmaView, renderSadaqahPage } from '../button/community.js';
 
 export default async function start(client, Markup) {
     client.start(async (ctx) => {
-        const username_chat = ctx?.chat?.username;
-        const name_chat = ctx?.chat?.first_name ?? ctx?.chat?.last_name ?? ctx?.chat?.title;
-        const name_bot = ctx?.botInfo?.first_name;
+        const name_bot = ctx?.botInfo?.first_name || 'بوت مكتبتي';
         const message_id = ctx?.message?.message_id;
         const [getUserAll, getSupergroup, getChannel] = await Promise.all([
             get_database_telegram("all"),
             get_database_telegram("supergroup"),
             get_database_telegram("channel"),
         ]);
-        const safeDisplayName = escapeHtml(name_chat ? name_chat : `@${username_chat}`);
+        const safeDisplayName = escapeHtml(getDisplayName(ctx));
         const safeBotName = escapeHtml(name_bot);
         let message = `مرحباً بك يا ${safeDisplayName} في  ${safeBotName} 👋 \n\n`
         message += 'يقدم هذا البوت العديد من الخدمات التي يحتاجها المسلم في يومه 🌸\n\n'

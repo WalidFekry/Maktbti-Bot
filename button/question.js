@@ -3,6 +3,7 @@ import path from 'path';
 import { saveChatFromCtx } from '../module/database_telegram.js';
 import qimg, { getQuizCategories } from '../module/qimg/qimg.js';
 import escapeHtml from '../module/escapeHtml.js';
+import { DEFAULT_USER_NAME, getDisplayName } from '../module/userPrefs.js';
 
 const __dirname = path.resolve();
 const activePolls = new Map();
@@ -37,7 +38,7 @@ function recordQuizAnswer(user, isCorrect) {
         : {
               id: userId,
               username: user?.username,
-              name: user?.first_name ?? user?.last_name ?? 'مستخدم',
+              name: getDisplayName(user),
               type: 'private',
               permissions: {},
           };
@@ -53,7 +54,7 @@ function recordQuizAnswer(user, isCorrect) {
     }
 
     data.quizStats = stats;
-    if (!data.name) data.name = user?.first_name ?? user?.last_name ?? user?.username ?? 'مستخدم';
+    if (!data.name) data.name = getDisplayName(user);
     fs.writeJsonSync(dbPath, data, { spaces: '\t' });
 }
 
@@ -69,7 +70,7 @@ function getLeaderboard(limit = 10) {
             if (data?.quizStats?.score > 0) {
                 entries.push({
                     id: data.id,
-                    name: data.name || (data.username ? `@${data.username}` : 'مستخدم'),
+                    name: data.name || (data.username ? `@${data.username}` : DEFAULT_USER_NAME),
                     score: data.quizStats.score,
                     streak: data.quizStats.streak || 0,
                     bestStreak: data.quizStats.bestStreak || 0,

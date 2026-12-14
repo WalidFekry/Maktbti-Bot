@@ -2,6 +2,7 @@ import fs from 'fs-extra';
 import path from 'path';
 import { saveChatFromCtx } from '../module/database_telegram.js';
 import { checkCardRateLimit, generateAyahCard } from '../module/cardStudio.js';
+import { getEffectiveFooterName } from '../module/userPrefs.js';
 
 const moods = fs.readJsonSync(path.join(path.resolve(), './files/json/duas_mood.json'));
 
@@ -61,9 +62,7 @@ export default async function duasMoodButton(client, Markup) {
         }
 
         await ctx.answerCbQuery('🎨 جاري تصميم بطاقة الدعاء...').catch(() => {});
-        const footerName = ctx?.chat?.username
-            ? `@${ctx.chat.username}`
-            : ctx?.chat?.first_name ?? ctx?.chat?.title ?? '';
+        const footerName = getEffectiveFooterName(ctx);
 
         const result = await generateAyahCard({
             title: `دعاء ${mood.label.replace(/^[^\u0600-\u06FF]+/, '')}`,

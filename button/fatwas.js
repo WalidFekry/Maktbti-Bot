@@ -4,6 +4,7 @@ import { saveChatFromCtx } from '../module/database_telegram.js';
 import fatwas from '../module/fatwas/index.js';
 import { getFatwaByRef } from '../WizardScene/fatwaSearch.js';
 import escapeHtml from '../module/escapeHtml.js';
+import { getEffectiveFooterName } from '../module/userPrefs.js';
 
 
 export default async (client, Markup) => {
@@ -11,7 +12,7 @@ export default async (client, Markup) => {
     client.action("fatwas", async (ctx) => {
 
         const __dirname = path.resolve();
-        const nameUser = ctx?.chat?.username ? `@${ctx?.chat?.username}` : ctx?.chat?.first_name ? ctx?.chat?.first_name : ctx?.chat?.last_name ? ctx?.chat?.last_name : ctx?.chat?.title;
+        const nameUser = getEffectiveFooterName(ctx);
         const resultFatwas = await fatwas(nameUser).catch(error => console.log(error));
         const but_1 = [Markup.button.callback('🔄', 'fatwas'), Markup.button.callback('🔍 بحث في الفتاوى', 'fatwas_search')];
         const but_2 = [Markup.button.callback('الرجوع للقائمة الرئيسية 🏠', 'start')];

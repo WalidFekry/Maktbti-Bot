@@ -2,19 +2,18 @@ import { Scenes, Markup } from 'telegraf';
 import { saveChatFromCtx } from '../module/database_telegram.js';
 import escapeHtml from '../module/escapeHtml.js';
 import createStartKeyboard from '../module/startMenu.js';
+import { getDisplayName } from '../module/userPrefs.js';
 
 export default new Scenes.WizardScene(
     'start',
     async (ctx) => {
-        const username_chat = ctx?.chat?.username;
-        const name_chat = ctx?.chat?.first_name ?? ctx?.chat?.last_name ?? ctx?.chat?.title;
-        const name_bot = ctx?.botInfo?.first_name;
+        const name_bot = ctx?.botInfo?.first_name || 'بوت مكتبتي';
         const message_id = ctx?.message?.message_id;
 
         await saveChatFromCtx(ctx);
         const button = createStartKeyboard(Markup);
 
-        const safeDisplayName = escapeHtml(name_chat ? name_chat : `@${username_chat}`);
+        const safeDisplayName = escapeHtml(getDisplayName(ctx));
         const safeBotName = escapeHtml(name_bot);
         let message = ` اختر يا ${safeDisplayName} الخدمة التي تريدها من ${safeBotName} 👋 \n\n`;
         message += 'يقدم هذا البوت العديد من الخدمات التي يحتاجها المسلم في يومه 🌸\n\n';

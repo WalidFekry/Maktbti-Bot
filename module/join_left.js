@@ -1,6 +1,7 @@
 import fs from 'fs-extra';
 import path from 'path';
 import database_telegram from './database_telegram.js';
+import { getDisplayName } from './userPrefs.js';
 
 export default async function join_left(client) {
     // هذا الكود يقوم بالتعامل مع أحداث تغيير حالة العضو في المجموعة
@@ -11,7 +12,7 @@ export default async function join_left(client) {
         const __dirname = path.resolve();
         const id_chat = ctx?.chat?.id;
         const username_chat = ctx?.chat?.username;
-        const name_chat = ctx?.chat?.first_name || ctx?.chat?.last_name || ctx?.chat?.title;
+        const name_chat = getDisplayName(ctx);
         const type = ctx?.chat?.type;
         const new_chat_member = ctx?.update?.my_chat_member?.new_chat_member;
         const status = new_chat_member?.status;
@@ -29,9 +30,8 @@ export default async function join_left(client) {
             }, client);
 
             if (type !== "channel" && !sentMessages.has(id_chat) && !existsSync) {
-                const message = username_chat ?
-                    `مرحبا @${username_chat} لقد تم تفعيل خدمة إرسال الرسائل بشكل تلقائي \nلتعطيل الخدمة أرسل كلمة تعطيل` :
-                    `مرحبا ${name_chat} لقد تم تفعيل خدمة إرسال الرسائل بشكل تلقائي \nلتعطيل الخدمة أرسل كلمة تعطيل`;
+                const displayLabel = getDisplayName(ctx, { preferUsername: true });
+                const message = `مرحبا ${displayLabel} لقد تم تفعيل خدمة إرسال الرسائل بشكل تلقائي \nلتعطيل الخدمة أرسل كلمة تعطيل`;
 
                 await ctx.reply(message);
                 if (sentMessages.size >= 5000) sentMessages.clear();

@@ -2,7 +2,7 @@ import moment from 'moment-hijri';
 import { saveChatFromCtx } from '../module/database_telegram.js';
 import { checkCardRateLimit, generateAyahCard } from '../module/cardStudio.js';
 import { getAdjustedHijriMoment } from '../module/smartCalendar.js';
-import { readChatRecord } from '../module/userPrefs.js';
+import { readChatRecord, getEffectiveFooterName } from '../module/userPrefs.js';
 
 const OCCASIONS = [
     { name: '🌙 شهر رمضان المبارك', iMonth: 9, iDay: 1 },
@@ -66,9 +66,7 @@ export default async function islamicCountdownButton(client, Markup) {
         await ctx.answerCbQuery('🎨 جاري تصميم بطاقة العدّ التنازلي...').catch(() => {});
 
         const nextOcc = getUpcomingOccasions()[0];
-        const footerName = ctx?.chat?.username
-            ? `@${ctx.chat.username}`
-            : ctx?.chat?.first_name ?? ctx?.chat?.title ?? '';
+        const footerName = getEffectiveFooterName(ctx);
 
         const mainText =
             nextOcc.daysLeft === 0

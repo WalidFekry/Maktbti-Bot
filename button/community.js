@@ -4,6 +4,7 @@ import crypto from 'node:crypto';
 import { saveChatFromCtx } from '../module/database_telegram.js';
 import { buildProgressBar, getWeekKey, safeEditOrReply } from '../module/uiHelpers.js';
 import escapeHtml from '../module/escapeHtml.js';
+import { DEFAULT_USER_NAME, getDisplayName } from '../module/userPrefs.js';
 
 const __dirname = path.resolve();
 const KHATMA_DB = path.join(__dirname, './database/_group_khatmas.json');
@@ -56,7 +57,7 @@ export function createSadaqahEntry({ type, targetName, creatorName }) {
         id,
         type, // 'deceased' | 'friend'
         targetName: targetName.slice(0, 60),
-        creatorName: (creatorName || 'محب للخير').slice(0, 40),
+        creatorName: (creatorName || DEFAULT_USER_NAME).slice(0, 40),
         dhikrCount: 0,
         createdAt: new Date().toISOString().slice(0, 10),
     };
@@ -228,7 +229,7 @@ export default async function communityButton(client, Markup) {
     client.action('gk_create', async (ctx) => {
         await saveChatFromCtx(ctx, client);
         const code = crypto.randomBytes(3).toString('hex');
-        const ownerName = ctx?.from?.first_name || ctx?.chat?.title || 'مسلم';
+        const ownerName = getDisplayName(ctx);
         const db = loadJsonMap(KHATMA_DB);
         db[code] = {
             code,
@@ -267,7 +268,7 @@ export default async function communityButton(client, Markup) {
         k.parts = k.parts || {};
         const cur = k.parts[juz];
         const uid = String(ctx?.from?.id || ctx?.chat?.id);
-        const uname = ctx?.from?.first_name || 'مشارك';
+        const uname = getDisplayName(ctx);
 
         let toast = '';
         if (!cur) {

@@ -2,6 +2,7 @@ import { Scenes, Markup } from 'telegraf';
 import { checkCardRateLimit, generateAyahCard } from '../module/cardStudio.js';
 import { createSadaqahEntry } from '../button/community.js';
 import escapeHtml from '../module/escapeHtml.js';
+import { getDisplayName, getEffectiveFooterName } from '../module/userPrefs.js';
 
 const backButton = Markup.inlineKeyboard([
     [Markup.button.callback('🔙 المجتمع والختمات', 'community_hub')],
@@ -53,7 +54,8 @@ export default new Scenes.WizardScene(
         }
 
         const sdqType = ctx.wizard.state.sdqType || 'friend';
-        const creatorName = ctx?.from?.first_name || ctx?.chat?.first_name || 'محب للخير';
+        const creatorName = getDisplayName(ctx);
+        const footerName = getEffectiveFooterName(ctx);
         const entry = createSadaqahEntry({ type: sdqType, targetName, creatorName });
         const botUser = ctx?.botInfo?.username || 'maktbti_bot';
         const shareLink = `https://t.me/${botUser}?start=sdq_${entry.id}`;
@@ -77,7 +79,7 @@ export default new Scenes.WizardScene(
             const result = await generateAyahCard({
                 title: isDeceased ? 'صدقة جارية ودعاء' : 'إهداء ذكر ودعاء',
                 mainText,
-                footerName: creatorName,
+                footerName,
                 themeKey: isDeceased ? 'midnight' : 'parchment',
             });
             if (result?.success && result?.buffer) {

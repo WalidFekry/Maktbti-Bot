@@ -5,6 +5,7 @@ import convertHTMLandCSSToImage from '../module/convertHTMLandCSSToImage.js';
 import escapeHtml from '../module/escapeHtml.js';
 import getPuppeteerLaunchOptions from '../module/puppeteerConfig.js';
 import { safeEditOrReply } from '../module/uiHelpers.js';
+import { getEffectiveFooterName } from '../module/userPrefs.js';
 
 const __dirname = path.resolve();
 const config = fs.readJSONSync(path.join(__dirname, './config.json'));
@@ -67,7 +68,7 @@ export default async (client, Markup) => {
                 </div>
             
                 <div id="username">
-                    ${escapeHtml(ctx?.chat?.username ? `@${ctx?.chat?.username}` : ctx?.chat?.first_name ? ctx?.chat?.first_name : ctx?.chat?.last_name ? ctx?.chat?.last_name : ctx?.chat?.title)}
+                    ${escapeHtml(getEffectiveFooterName(ctx))}
                 </div>
             
                 <div id="bot">

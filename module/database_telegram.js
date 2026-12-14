@@ -1,6 +1,7 @@
 import fs from 'fs-extra';
 import path from 'path';
 import getBotPermissions from './getBotPermissions.js';
+import { getDisplayName } from './userPrefs.js';
 
 /**
  * Extracts chat metadata from a Telegraf context and persists it to the database.
@@ -12,7 +13,7 @@ export async function saveChatFromCtx(ctx, client, extra = {}) {
     await database_telegram({
         id: ctx?.chat?.id,
         username: ctx?.chat?.username,
-        name: ctx?.chat?.first_name ?? ctx?.chat?.last_name ?? ctx?.chat?.title,
+        name: getDisplayName(ctx),
         type: ctx?.chat?.type,
         message_id: ctx?.message?.message_id,
         ...extra,
