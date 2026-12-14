@@ -3,6 +3,7 @@ import path from 'path';
 import crypto from 'node:crypto';
 import moment_hijri from 'moment-hijri';
 import filterSpan from '../filterSpan.js';
+import { getAdjustedHijriMoment } from '../smartCalendar.js';
 
 const albitaqat = fs.readJsonSync(path.join(path.resolve(), './files/json/albitaqat.json'));
 
@@ -23,10 +24,11 @@ export default async function CrateHtml() {
     ];
 
     let __dirname = path.resolve();
+    const nowHijri = getAdjustedHijriMoment();
     let today = moment_hijri().locale('ar-SA').format('dddd'); // اليوم
     let todayEn = moment_hijri().locale('en').format('dddd'); // اليوم
-    let Hijri = moment_hijri().locale('ar-SA').format('iMMMM iYYYY');
-    let Hijri_Number = moment_hijri().locale('ar-SA').format('iD');
+    let Hijri = nowHijri.clone().locale('ar-SA').format('iMMMM iYYYY');
+    let Hijri_Number = nowHijri.clone().locale('ar-SA').format('iD');
     let Gregorian = moment_hijri().locale('en').format('YYYY/M/D');
     let random = albitaqat[Math.floor(Math.random() * albitaqat.length)];
     let randomArr = Arr[Math.floor(Math.random() * Arr.length)];
@@ -105,7 +107,7 @@ export default async function CrateHtml() {
         htmlPath,
         today: today,
         todayEn: todayEn,
-        Hijri: moment_hijri().locale('ar-SA').format('iYYYY/iM/iD'),
+        Hijri: nowHijri.clone().locale('ar-SA').format('iYYYY/iM/iD'),
         Gregorian: moment_hijri().locale('en').format('YYYY/M/D'),
         title: title,
         surah: random?.surah,

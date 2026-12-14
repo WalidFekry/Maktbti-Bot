@@ -8,6 +8,7 @@ import cardStudio from './cardStudio.js';
 import zakat from './zakat.js';
 import channelBranding from './channelBranding.js';
 import storiesSearch from './storiesSearch.js';
+import sadaqahCard from './sadaqahCard.js';
 
 export default [
     start,
@@ -20,4 +21,5 @@ export default [
     zakat,
     channelBranding,
     storiesSearch,
+    sadaqahCard,
 ];

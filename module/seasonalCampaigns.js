@@ -1,15 +1,12 @@
-import moment from 'moment-hijri';
+import { getHijriParts } from './smartCalendar.js';
 
 /**
  * Returns a seasonal Islamic campaign message if today matches a major Hijri date/season, otherwise null.
- * Uses moment-hijri (iMonth: 0-based in moment-hijri? Wait: iMonth() is 0-based (0=Muharram..11=Dhul-Hijjah), iDate() is 1-based!).
+ * Respects the global moon-sighting offset (getGlobalHijriOffset) via smartCalendar.js.
  * @returns {{ key: string, title: string, message: string } | null}
  */
 export function getTodaySeasonalCampaign() {
-    const now = moment();
-    const hYear = now.iYear();
-    const hMonth = now.iMonth() + 1; // 1 = Muharram, 9 = Ramadan, 10 = Shawwal, 12 = Dhul-Hijjah
-    const hDay = now.iDate();
+    const { hYear, hMonth, hDay } = getHijriParts();
     const key = `${hYear}-${hMonth}-${hDay}`;
 
     // 1 Muharram - Islamic New Year
@@ -24,15 +21,38 @@ export function getTodaySeasonalCampaign() {
         };
     }
 
-    // 9 Muharram - Reminder for Ashura fasting
-    if (hMonth === 1 && hDay === 9) {
+    // 8 Muharram - Eve of Tasua & Ashura
+    if (hMonth === 1 && hDay === 8) {
         return {
             key,
-            title: 'تذكير بصيام عاشوراء',
+            title: 'تذكير بصيام تاسوعاء وعاشوراء',
             message:
-                `📿 <b>تذكير: غداً يوم عاشوراء (10 محرم)</b>\n\n` +
-                `قال النبي ﷺ عن صيام يوم عاشوراء: «أحتسب على الله أن يكفّر السنة التي قبله» (رواه مسلم).\n` +
+                `📿 <b>تذكير: غداً يوم تاسوعاء (9 محرم) ويليه عاشوراء (10 محرم)</b>\n\n` +
+                `قال النبي ﷺ عن صيام يوم عاشوراء: «أحتسب على الله أن يكفّر السنة التي قبله» (رواه مسلم)، ويُستحب صيام التاسع معه.\n` +
                 `لا تفوّت الأجر العظيم وذكّر أهلك وأحبابك 🌿\n\n#بوت_مكتبتي | @maktbti_bot`,
+        };
+    }
+
+    // 1 Sha'ban - Month of Sha'ban
+    if (hMonth === 8 && hDay === 1) {
+        return {
+            key,
+            title: 'دخول شهر شعبان',
+            message:
+                `🌙 <b>أهلاً بشهر شعبان – بوابة رمضان المبارك</b>\n\n` +
+                `كان النبي ﷺ يُكثر من الصيام في شعبان وقال: «ذلك شهر يغفل الناس عنه بين رجب ورمضان، وهو شهر تُرفع فيه الأعمال إلى رب العالمين» (رواه النسائي وحسّنه الألباني).\n` +
+                `هيّئ قلبك ووردك القرآني من اليوم لاستقبال رمضان 🌿\n\n#بوت_مكتبتي | @maktbti_bot`,
+        };
+    }
+
+    // 23 Sha'ban - 7 days before Ramadan prep
+    if (hMonth === 8 && hDay === 23) {
+        return {
+            key,
+            title: 'استعد لشهر رمضان',
+            message:
+                `🌙 <b>أيام قليلة تفصلنا عن شهر رمضان المبارك!</b>\n\n` +
+                `رتّب خطة ختمتك من الآن في <b>رفيق ختمة القرآن</b> أو أنشئ <b>ختمة جماعية</b> مع عائلتك 🌿\n\n#بوت_مكتبتي | @maktbti_bot`,
         };
     }
 
@@ -70,19 +90,35 @@ export function getTodaySeasonalCampaign() {
             message:
                 `🎉 <b>عيد فطر مبارك!</b>\n\n` +
                 `تقبّل الله منا ومنكم صالح الأعمال، وأعاده الله علينا وعليكم بالخير واليُمن والبركات.\n` +
-                `يمكنك تصميم بطاقة تهنئة بالعيد باسمك من <b>استوديو البطاقات 🎨</b> 🌿\n\n#بوت_مكتبتي | @maktbti_bot`,
+                `ℹ️ يوم العيد يوم فرح وشكر ويحرم صيامه إجماعاً. يمكنك تصميم بطاقة تهنئة باسمك من <b>استوديو البطاقات 🎨</b> 🌿\n\n#بوت_مكتبتي | @maktbti_bot`,
+        };
+    }
+
+    // 2 Shawwal - Six days of Shawwal
+    if (hMonth === 10 && hDay === 2) {
+        return {
+            key,
+            title: 'فضل صيام الست من شوال',
+            message:
+                `🌿 <b>فرصة عظيمة بعد العيد: صيام الست من شوال</b>\n\n` +
+                `قال النبي ﷺ: «من صام رمضان ثم أتبعه ستاً من شوال كان كصيام الدهر» (رواه مسلم).\n` +
+                `يمكنك صيامها متتابعة أو متفرقة خلال شهر شوال 🌿\n\n#بوت_مكتبتي | @maktbti_bot`,
         };
     }
 
     // 1..8 Dhul-Hijjah - First 10 days of Dhul-Hijjah
     if (hMonth === 12 && hDay >= 1 && hDay <= 8) {
+        const extra =
+            hDay === 8
+                ? '\n\n⛰️ <b>تذكير هام:</b> غداً يوم عرفة (9 ذي الحجة)، فلا تنسَ تبييت نية الصيام الليلة!'
+                : '';
         return {
             key,
             title: `عشر ذي الحجة – اليوم ${hDay}`,
             message:
                 `🕋 <b>أيام عشر ذي الحجة المباركة – اليوم ${hDay}</b>\n\n` +
                 `قال النبي ﷺ: «ما من أيام العمل الصالح فيها أحب إلى الله من هذه الأيام» (رواه البخاري).\n` +
-                `أكثروا فيها من التكبير والتهليل والتحميد والصدقة والصيام 🌿\n\n#بوت_مكتبتي | @maktbti_bot`,
+                `أكثروا فيها من التكبير والتهليل والتحميد والصدقة والصيام 🌿${extra}\n\n#بوت_مكتبتي | @maktbti_bot`,
         };
     }
 
@@ -108,6 +144,19 @@ export function getTodaySeasonalCampaign() {
                 `🐑 <b>عيد أضحى مبارك!</b>\n\n` +
                 `تقبّل الله طاعاتكم وأضاحيكم، ودامت أفراحكم بالخير والبركة.\n` +
                 `الله أكبر الله أكبر لا إله إلا الله، الله أكبر الله أكبر ولله الحمد 🌿\n\n#بوت_مكتبتي | @maktbti_bot`,
+        };
+    }
+
+    // 11..13 Dhul-Hijjah - Ayyam al-Tashreeq
+    if (hMonth === 12 && hDay >= 11 && hDay <= 13) {
+        return {
+            key,
+            title: `أيام التشريق – ${hDay} ذي الحجة`,
+            message:
+                `🕋 <b>أيام التشريق المباركة (${hDay} ذي الحجة)</b>\n\n` +
+                `قال النبي ﷺ: «أيام التشريق أيام أكل وشرب وذكر لله عز وجل» (رواه مسلم).\n` +
+                `• أكثروا من التكبير دبر الصلوات المكتوبة.\n` +
+                `• ⚠️ تنبيه شرعي: يُنهى عن صيام أيام التشريق (11، 12، 13 ذي الحجة) لغير المتمتع والقارن الفاقد للهدي 🌿\n\n#بوت_مكتبتي | @maktbti_bot`,
         };
     }
 

@@ -3,6 +3,7 @@ import get_database_telegram from '../module/get_database_telegram.js';
 import escapeHtml from '../module/escapeHtml.js';
 import createStartKeyboard from '../module/startMenu.js';
 import { updateChatRecord } from '../module/userPrefs.js';
+import { renderGroupKhatmaView, renderSadaqahPage } from '../button/community.js';
 
 export default async function start(client, Markup) {
     client.start(async (ctx) => {
@@ -47,6 +48,31 @@ export default async function start(client, Markup) {
                 { parse_mode: 'HTML', reply_markup: challengeKeyboard.reply_markup }
             );
             return;
+        }
+
+        if (payload?.startsWith('gk_')) {
+            const code = payload.replace('gk_', '');
+            const view = renderGroupKhatmaView(code, ctx?.botInfo?.username, Markup);
+            if (view) {
+                await ctx.reply(view.message, {
+                    parse_mode: 'HTML',
+                    disable_web_page_preview: true,
+                    reply_markup: view.keyboard.reply_markup,
+                });
+                return;
+            }
+        }
+
+        if (payload?.startsWith('sdq_')) {
+            const id = payload.replace('sdq_', '');
+            const view = renderSadaqahPage(id, Markup);
+            if (view) {
+                await ctx.reply(view.message, {
+                    parse_mode: 'HTML',
+                    reply_markup: view.keyboard.reply_markup,
+                });
+                return;
+            }
         }
 
         if (payload?.startsWith('ref_')) {

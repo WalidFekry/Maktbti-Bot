@@ -140,6 +140,20 @@ async function sendQuizQuestion(ctx, client, Markup, categoryIndex = null) {
     await ctx.reply('◃─────•●•─────▹');
 }
 
+export async function prepareDailyQuizPayload() {
+    const Qimg = await qimg(null);
+    if (!Qimg) return null;
+    const options = Qimg.answers.map((a) =>
+        a.answer.length > 100 ? a.answer.slice(0, 99) + '…' : a.answer
+    );
+    const correctOptionId = Qimg.answers.findIndex((a) => a.t === 1);
+    return { Qimg, options, correctOptionId };
+}
+
+export function registerExternalQuizPoll(pollId, correctOptionId) {
+    trackPoll(pollId, correctOptionId);
+}
+
 export default async (client, Markup) => {
     client.action(/^questionTEXT(.+)$/, async (cbCtx) => {
         const Qimg = quizCache.get(cbCtx.match[1]);

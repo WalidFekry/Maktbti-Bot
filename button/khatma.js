@@ -2,6 +2,7 @@ import fs from 'fs-extra';
 import path from 'path';
 import { saveChatFromCtx } from '../module/database_telegram.js';
 import { readChatRecord, updateChatRecord } from '../module/userPrefs.js';
+import { getTodayStr, computeNextStreak, buildProgressBar } from '../module/uiHelpers.js';
 
 const tafseer = fs.readJsonSync(path.join(path.resolve(), './files/json/tafseerMouaser.json'));
 
@@ -16,12 +17,6 @@ for (const item of tafseer) {
             suraName: item.sura_name_ar.trim(),
         };
     }
-}
-
-function buildProgressBar(current, total) {
-    const pct = Math.min(100, Math.round((current / total) * 100));
-    const filled = Math.round(pct / 10);
-    return `${'█'.repeat(filled)}${'░'.repeat(10 - filled)} ${pct}%`;
 }
 
 function renderKhatmaView(khatma, Markup) {
@@ -43,10 +38,14 @@ function renderKhatmaView(khatma, Markup) {
         [Markup.button.callback('✅ أتممت ورد اليوم', 'khatma_complete')],
         [Markup.button.callback(`📖 قراءة بداية الجزء ${nextJuz}`, `qread_v_${startInfo.sura}_${startInfo.aya}`)],
         [
-            Markup.button.callback('📅 خطة 30 يوم', 'khatma_plan_30'),
-            Markup.button.callback('📅 خطة 60 يوم', 'khatma_plan_60'),
+            Markup.button.callback('📅 15 يوم', 'khatma_plan_15'),
+            Markup.button.callback('📅 30 يوم', 'khatma_plan_30'),
+            Markup.button.callback('📅 60 يوم', 'khatma_plan_60'),
         ],
-        [Markup.button.callback('♻️ بدء ختمة جديدة', 'khatma_reset')],
+        [
+            Markup.button.callback('🤝 الختمات الجماعية للعائلة', 'group_khatma'),
+            Markup.button.callback('♻️ ختمة جديدة', 'khatma_reset'),
+        ],
         [Markup.button.callback('الرجوع للقائمة الرئيسية 🏠', 'start')],
     ]);
 
@@ -72,7 +71,7 @@ export default async function khatmaButton(client, Markup) {
         await showKhatma(ctx, false);
     });
 
-    client.action(/^khatma_plan_(30|60)$/, async (ctx) => {
+    client.action(/^khatma_plan_(15|30|60)$/, async (ctx) => {
         const plan = Number(ctx.match[1]);
         await saveChatFromCtx(ctx, client);
         updateChatRecord(ctx?.chat?.id, (data) => {
@@ -86,14 +85,14 @@ export default async function khatmaButton(client, Markup) {
 
     client.action('khatma_complete', async (ctx) => {
         await saveChatFromCtx(ctx, client);
-        const today = new Date().toISOString().slice(0, 10);
+        const today = getTodayStr();
         let finishedKhatma = false;
 
         updateChatRecord(ctx?.chat?.id, (data) => {
             const k = data.khatma || { totalSteps: 30, currentStep: 0, streak: 0, completedKhatmas: 0 };
             k.currentStep += 1;
             if (k.lastCompletedDate !== today) {
-                k.streak = (k.streak || 0) + 1;
+                k.streak = computeNextStreak(k.lastCompletedDate, k.streak, today);
                 k.lastCompletedDate = today;
             }
             if (k.currentStep >= k.totalSteps) {

@@ -3,17 +3,18 @@ import path from 'path';
 import { saveChatFromCtx } from '../module/database_telegram.js';
 import { readChatRecord, updateChatRecord, getEffectiveFooterName } from '../module/userPrefs.js';
 import { checkCardRateLimit, generateAyahCard } from '../module/cardStudio.js';
+import { getTodayStr, computeNextStreak, safeEditOrReply } from '../module/uiHelpers.js';
 
 const missions = fs.readJsonSync(path.join(path.resolve(), './files/json/daily_missions.json'));
-
-function getTodayStr() {
-    return new Date().toISOString().slice(0, 10);
-}
 
 function getDayOfYear() {
     const now = new Date();
     const start = new Date(now.getFullYear(), 0, 0);
     return Math.floor((now - start) / (1000 * 60 * 60 * 24));
+}
+
+export function getTodayMission() {
+    return missions[getDayOfYear() % missions.length];
 }
 
 export function computeUserBadges(record = {}) {
@@ -22,6 +23,8 @@ export function computeUserBadges(record = {}) {
     const quizScore = record?.quizStats?.score || 0;
     const khatmas = record?.khatma?.completedKhatmas || 0;
     const missionCount = record?.missions?.completedCount || 0;
+    const fastingCount = record?.fasting?.count || 0;
+    const memorized = record?.memorize?.memorizedCount || 0;
     const referrals = record?.referrals || 0;
 
     if (tasbeehTotal >= 100) badges.push('📿 ذاكر الله (100+ تسبيحة)');
@@ -30,9 +33,42 @@ export function computeUserBadges(record = {}) {
     if (quizScore >= 200) badges.push('🏆 متسابق ذهبي (200+ نقطة)');
     if (khatmas >= 1) badges.push(`📖 حافظ الختمة (${khatmas} ختمة)`);
     if (missionCount >= 3) badges.push('🎯 مبادر بالخير (3+ مهام)');
+    if (fastingCount >= 3) badges.push(`🌙 صائم متطوع (${fastingCount} أيام)`);
+    if (memorized >= 3) badges.push(`🧠 حافظ للقرآن (${memorized} مقاطع)`);
     if (referrals >= 1) badges.push(`🤝 دالّ على الخير (${referrals} دعوة)`);
 
     return badges;
+}
+
+export function buildWeeklyDigestMessage(record = {}) {
+    const badges = computeUserBadges(record);
+    const tasbeehTotal = record?.tasbeeh?.total || 0;
+    const quizScore = record?.quizStats?.score || 0;
+    const khatmaStep = record?.khatma?.currentStep || 0;
+    const khatmaTotal = record?.khatma?.totalSteps || 30;
+    const missionCount = record?.missions?.completedCount || 0;
+    const worshipFullDays = record?.worshipLog?.fullDays || 0;
+    const worshipStreak = record?.worshipLog?.streak || 0;
+    const fastingCount = record?.fasting?.count || 0;
+    const memorized = record?.memorize?.memorizedCount || 0;
+    const seerahDone = record?.seerahJourney?.completed || 0;
+
+    let msg =
+        `<b>📊 حصاد الأسبوع الإيماني — ملخص إنجازاتك في بوت مكتبتي</b>\n\n` +
+        `📿 إجمالي التسبيحات: <b>${tasbeehTotal}</b>\n` +
+        `✅ أيام دفتر العبادات المكتملة: <b>${worshipFullDays}</b> (🔥 التزام: ${worshipStreak})\n` +
+        `📖 تقدم الختمة الحالية: <b>${khatmaStep}/${khatmaTotal}</b>\n` +
+        `🌙 أيام الصيام التطوعي المسجّلة: <b>${fastingCount}</b>\n` +
+        `🧠 مقاطع القرآن المحفوظة: <b>${memorized}</b>\n` +
+        `🕌 محطات السيرة المكتملة: <b>${seerahDone}/30</b>\n` +
+        `🎯 المهام الإيمانية المنجزة: <b>${missionCount}</b>\n` +
+        `🏆 نقاط المسابقات الدينية: <b>${quizScore}</b>\n`;
+
+    if (badges.length) {
+        msg += `\n🏅 <b>أوسمتك المفتوحة (${badges.length}):</b>\n${badges.slice(0, 6).map((b) => `• ${b}`).join('\n')}\n`;
+    }
+    msg += `\n💡 <i>«أحبُّ الأعمال إلى الله أدومها وإن قلّ» — استمر في خطواتك المباركة 🌿</i>`;
+    return msg;
 }
 
 export default async function dailyMissionButton(client, Markup) {
@@ -42,10 +78,10 @@ export default async function dailyMissionButton(client, Markup) {
         const badges = computeUserBadges(record);
 
         let message =
-            `<b>🎯 المهمة الإيمانية اليومية</b>\n\n` +
+            `<b>🎯 المهمة الإيمانية اليومية (${mission.id}/${missions.length}${mission.cat ? ` • ${mission.cat}` : ''})</b>\n\n` +
             `📌 <b>مهمة اليوم:</b> ${mission.task}\n` +
             `💡 <b>فضلها:</b> ${mission.why}\n\n` +
-            `✅ المهام المنجزة: <b>${mStats.completedCount}</b> | 🔥 أيام الالتزام: <b>${mStats.streak}</b>\n`;
+            `✅ المهام المنجزة: <b>${mStats.completedCount}</b> | 🔥 أيام الالتزام المتتالية: <b>${mStats.streak}</b>\n`;
 
         if (badges.length) {
             message += `\n🏅 <b>أوسمتك الحالية:</b>\n${badges.map((b) => `• ${b}`).join('\n')}`;
@@ -60,9 +96,12 @@ export default async function dailyMissionButton(client, Markup) {
             ],
             [
                 MarkupArg.button.callback('🏅 أوسمتي وإنجازاتي', 'my_achievements'),
-                MarkupArg.button.callback('🎨 بطاقة إنجازي', 'weekly_achievement_card'),
+                MarkupArg.button.callback('📊 حصاد الأسبوع', 'weekly_digest'),
             ],
-            [MarkupArg.button.callback('الرجوع للقائمة الرئيسية 🏠', 'start')],
+            [
+                MarkupArg.button.callback('🎨 بطاقة إنجازي', 'weekly_achievement_card'),
+                MarkupArg.button.callback('الرجوع للقائمة الرئيسية 🏠', 'start'),
+            ],
         ]);
 
         return { message, keyboard };
@@ -72,9 +111,9 @@ export default async function dailyMissionButton(client, Markup) {
         await ctx.answerCbQuery().catch(() => {});
         await saveChatFromCtx(ctx, client);
         const record = readChatRecord(ctx?.chat?.id) || {};
-        const todayMission = missions[getDayOfYear() % missions.length];
+        const todayMission = getTodayMission();
         const { message, keyboard } = renderMissionView(record, todayMission, Markup);
-        await ctx.reply(message, { parse_mode: 'HTML', reply_markup: keyboard.reply_markup });
+        await safeEditOrReply(ctx, message, keyboard);
     });
 
     client.action('mission_complete', async (ctx) => {
@@ -89,7 +128,7 @@ export default async function dailyMissionButton(client, Markup) {
                 return;
             }
             m.completedCount += 1;
-            m.streak += 1;
+            m.streak = computeNextStreak(m.lastCompletedDate, m.streak, today);
             m.lastCompletedDate = today;
             data.missions = m;
         });
@@ -98,9 +137,24 @@ export default async function dailyMissionButton(client, Markup) {
             .answerCbQuery(alreadyDone ? '✅ سجّلت إنجاز اليوم مسبقاً، بارك الله فيك!' : '🎉 أحسنت! تم تسجيل إنجاز مهمة اليوم')
             .catch(() => {});
 
-        const todayMission = missions[getDayOfYear() % missions.length];
+        const todayMission = getTodayMission();
         const { message, keyboard } = renderMissionView(updated || {}, todayMission, Markup);
-        await ctx.editMessageText(message, { parse_mode: 'HTML', reply_markup: keyboard.reply_markup }).catch(() => {});
+        await safeEditOrReply(ctx, message, keyboard);
+    });
+
+    client.action('weekly_digest', async (ctx) => {
+        await ctx.answerCbQuery().catch(() => {});
+        await saveChatFromCtx(ctx, client);
+        const record = readChatRecord(ctx?.chat?.id) || {};
+        const message = buildWeeklyDigestMessage(record);
+        const keyboard = Markup.inlineKeyboard([
+            [
+                Markup.button.callback('🎨 تصميم بطاقة إنجازي', 'weekly_achievement_card'),
+                Markup.button.callback('✅ دفتر العبادات', 'worship_checklist'),
+            ],
+            [Markup.button.callback('الرجوع للقائمة الرئيسية 🏠', 'start')],
+        ]);
+        await safeEditOrReply(ctx, message, keyboard);
     });
 
     client.action('my_achievements', async (ctx) => {
@@ -114,6 +168,7 @@ export default async function dailyMissionButton(client, Markup) {
             `📿 إجمالي التسبيحات: <b>${record?.tasbeeh?.total || 0}</b>\n` +
             `🏆 نقاط المسابقات: <b>${record?.quizStats?.score || 0}</b>\n` +
             `📖 الختمات المكتملة: <b>${record?.khatma?.completedKhatmas || 0}</b>\n` +
+            `🌙 أيام الصيام التطوعي: <b>${record?.fasting?.count || 0}</b>\n` +
             `🎯 المهام الإيمانية المنجزة: <b>${record?.missions?.completedCount || 0}</b>\n` +
             `🤝 الدعوات الناجحة: <b>${record?.referrals || 0}</b>\n\n`;
 
@@ -124,12 +179,15 @@ export default async function dailyMissionButton(client, Markup) {
         }
 
         const keyboard = Markup.inlineKeyboard([
-            [Markup.button.callback('🎨 تصميم بطاقة إنجازي', 'weekly_achievement_card')],
+            [
+                Markup.button.callback('🎨 بطاقة إنجازي', 'weekly_achievement_card'),
+                Markup.button.callback('📊 حصاد الأسبوع', 'weekly_digest'),
+            ],
             [Markup.button.callback('🎯 المهمة الإيمانية اليومية', 'daily_mission')],
             [Markup.button.callback('الرجوع للقائمة الرئيسية 🏠', 'start')],
         ]);
 
-        await ctx.reply(message, { parse_mode: 'HTML', reply_markup: keyboard.reply_markup });
+        await safeEditOrReply(ctx, message, keyboard);
     });
 
     client.action('weekly_achievement_card', async (ctx) => {
@@ -141,12 +199,12 @@ export default async function dailyMissionButton(client, Markup) {
         const record = readChatRecord(ctx?.chat?.id) || {};
         const footerName = getEffectiveFooterName(ctx);
         const mainText =
-            `تسبيحاتي: ${record?.tasbeeh?.total || 0}\n` +
-            `نقاط المسابقات: ${record?.quizStats?.score || 0}\n` +
-            `المهام المنجزة: ${record?.missions?.completedCount || 0} | الختمات: ${record?.khatma?.completedKhatmas || 0}`;
+            `تسبيحاتي: ${record?.tasbeeh?.total || 0} | صيامي: ${record?.fasting?.count || 0} يوم\n` +
+            `نقاط المسابقات: ${record?.quizStats?.score || 0} | المهام: ${record?.missions?.completedCount || 0}\n` +
+            `الختمات: ${record?.khatma?.completedKhatmas || 0} | مقاطع الحفظ: ${record?.memorize?.memorizedCount || 0}`;
 
         const result = await generateAyahCard({
-            title: 'إنجازي في بوت مكتبتي',
+            title: 'حصاد إنجازي في بوت مكتبتي',
             mainText,
             footerName,
             themeKey: 'emerald',

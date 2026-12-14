@@ -50,6 +50,7 @@ export default new Scenes.WizardScene(
     async (ctx, next) => {
         const amount = ctx.wizard.state.amount;
         const doneKeyboard = Markup.inlineKeyboard([
+            [Markup.button.callback('📅 احفظ اليوم كتذكير لحَول زكاتي (هجري)', 'zakat_save_hawl')],
             [Markup.button.callback('🔄 حساب مبلغ آخر', 'zakat')],
             [Markup.button.callback('الرجوع للقائمة الرئيسية 🏠', 'start')],
         ]);

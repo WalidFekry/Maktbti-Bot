@@ -4,13 +4,31 @@ import { saveChatFromCtx } from '../module/database_telegram.js';
 import convertHTMLandCSSToImage from '../module/convertHTMLandCSSToImage.js';
 import escapeHtml from '../module/escapeHtml.js';
 import getPuppeteerLaunchOptions from '../module/puppeteerConfig.js';
+import { safeEditOrReply } from '../module/uiHelpers.js';
 
 const __dirname = path.resolve();
 const config = fs.readJSONSync(path.join(__dirname, './config.json'));
-const Names_Of_Allah = fs.readJsonSync(path.join(__dirname, './files/json/Names_Of_Allah.json'));
+export const Names_Of_Allah = fs.readJsonSync(path.join(__dirname, './files/json/Names_Of_Allah.json'));
+
+export function buildNameDevotionText(item, idx) {
+    const cleanName = (item.name || '').trim();
+    const vocative = cleanName.replace(/^ال/, '').replace(/^اَل/, '');
+    return (
+        `<b>🌿 ولله الأسماء الحسنى (${idx + 1}/${Names_Of_Allah.length})</b>\n` +
+        `<b>🏷️ الاسم:</b> ${escapeHtml(cleanName)}\n\n` +
+        `📖 <b>المعنى:</b>\n${escapeHtml(item.text)}\n\n` +
+        `💡 <b>كيف نعبد الله بهذا الاسم؟</b>\n` +
+        `استحضر أثر اسم الله «${escapeHtml(cleanName)}» في قلبك وسلوكك اليوم، وعلّق رجاءك به وحده.\n\n` +
+        `🤲 <b>دعاء بهذا الاسم:</b>\n` +
+        `«يا ${escapeHtml(vocative)}، ارزقنا كمال الإيمان بك، وأصلح لنا شأننا كله ولا تكلنا إلى أنفسنا طرفة عين.»`
+    );
+}
 
 export default async (client, Markup) => {
-    const but_1 = [Markup.button.callback('🔄', 'Names_Of_Allah')];
+    const but_1 = [
+        Markup.button.callback('🔄 اسم آخر (صورة)', 'Names_Of_Allah'),
+        Markup.button.callback('📖 سلسلة الأسماء والدعاء بها', 'name_study_0'),
+    ];
     const but_2 = [Markup.button.callback('الرجوع للقائمة الرئيسية 🏠', 'start')];
     const button = Markup.inlineKeyboard([but_1, but_2]);
     const puppeteerConfig = getPuppeteerLaunchOptions(config?.executablePath);
@@ -154,5 +172,23 @@ export default async (client, Markup) => {
         else {
             await ctx.reply(message, { parse_mode: 'HTML', reply_markup: button.reply_markup });
         }
+    });
+
+    client.action(/^name_study_(-?\d+)$/, async (ctx) => {
+        await ctx.answerCbQuery().catch(() => {});
+        const total = Names_Of_Allah.length;
+        const idx = ((Number(ctx.match[1]) % total) + total) % total;
+        const item = Names_Of_Allah[idx];
+        const text = buildNameDevotionText(item, idx);
+        const keyboard = Markup.inlineKeyboard([
+            [
+                Markup.button.callback('➡️ السابق', `name_study_${idx - 1}`),
+                Markup.button.callback('🎲 عشوائي', `name_study_${Math.floor(Math.random() * total)}`),
+                Markup.button.callback('التالي ⬅️', `name_study_${idx + 1}`),
+            ],
+            [Markup.button.callback('🖼️ بطاقة مصوّرة عشوائية', 'Names_Of_Allah')],
+            [Markup.button.callback('الرجوع للقائمة الرئيسية 🏠', 'start')],
+        ]);
+        await safeEditOrReply(ctx, text, keyboard);
     });
 }

@@ -4,6 +4,7 @@ import get_database_telegram from "./module/get_database_telegram.js";
 import { sleep, createBroadcastQueue } from "./module/broadcastUtils.js";
 import { isBotOwner as checkBotOwner } from "./module/auth.js";
 import { removeDeadChat } from "./module/database_telegram.js";
+import { getGlobalHijriOffset, setGlobalHijriOffset } from "./module/schedulerState.js";
 
 // ✅ Retry
 async function sendWithRetry(client, method, chatId, payload, attempt = 1) {
@@ -209,4 +210,16 @@ export default async function commandAdmin(client, config) {
   registerMediaCommand("sendvideo", "video");
   registerMediaCommand("sendaudio", "audio");
   registerMediaCommand("senddocument", "document");
+
+  // 🌙 ضبط إزاحة الهلال الهجري العالمية عند ثبوت الرؤية الشرعية
+  client.command("sethijrioffset", async (ctx) => {
+    if (!isBotOwner(ctx)) return;
+    const arg = ctx.message.text.split(" ")[1];
+    if (arg === undefined) {
+      return ctx.reply(`🌙 الإزاحة الهجرية الحالية: ${getGlobalHijriOffset()} يوم\nللتعديل: /sethijrioffset -1 أو 0 أو 1`);
+    }
+    const ok = setGlobalHijriOffset(Number(arg));
+    if (!ok) return ctx.reply("❌ القيمة المسموحة بين -2 و +2 فقط.");
+    await ctx.reply(`✅ تم ضبط إزاحة الهلال الهجري العالمية إلى: ${Number(arg)} يوم`);
+  });
 }

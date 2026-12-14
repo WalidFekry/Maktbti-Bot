@@ -1,10 +1,12 @@
 import fs from 'fs-extra';
 import path from 'path';
-import { Coordinates, CalculationMethod, PrayerTimes, Prayer } from 'adhan';
+import { Coordinates, CalculationMethod, PrayerTimes, SunnahTimes, Prayer } from 'adhan';
 import { saveChatFromCtx } from '../module/database_telegram.js';
 import { readChatRecord, updateChatRecord } from '../module/userPrefs.js';
+import { safeEditOrReply } from '../module/uiHelpers.js';
 
-const cities = fs.readJsonSync(path.join(path.resolve(), './files/json/cities.json'));
+export const cities = fs.readJsonSync(path.join(path.resolve(), './files/json/cities.json'));
+const CITY_MAP = new Map(cities.map((c) => [c.key, c]));
 const CITIES_PER_PAGE = 12;
 
 const PRAYER_NAMES_AR = {
@@ -15,6 +17,10 @@ const PRAYER_NAMES_AR = {
     [Prayer.Maghrib]: 'المغرب',
     [Prayer.Isha]: 'العشاء',
 };
+
+export function getCityByKey(key) {
+    return CITY_MAP.get(key) || null;
+}
 
 function getCalculationParams(methodName) {
     const fn = CalculationMethod[methodName];
@@ -34,11 +40,14 @@ function formatTime(date, timeZone) {
     }
 }
 
-export function computePrayerSchedule(city) {
-    const now = new Date();
+export function computePrayerSchedule(city, now = new Date()) {
     const coords = new Coordinates(city.lat, city.lng);
     const params = getCalculationParams(city.method);
     const pt = new PrayerTimes(coords, now, params);
+    const sunnah = new SunnahTimes(pt);
+
+    const duhaStart = new Date(pt.sunrise.getTime() + 20 * 60 * 1000);
+    const duhaEnd = new Date(pt.dhuhr.getTime() - 10 * 60 * 1000);
 
     const nextPrayer = pt.nextPrayer(now);
     let nextName = PRAYER_NAMES_AR[nextPrayer];
@@ -57,12 +66,17 @@ export function computePrayerSchedule(city) {
     const countdown = hrs > 0 ? `${hrs} ساعة و ${mins} دقيقة` : `${mins} دقيقة`;
 
     return {
+        raw: { pt, sunnah, duhaStart, duhaEnd },
         fajr: formatTime(pt.fajr, city.tz),
         sunrise: formatTime(pt.sunrise, city.tz),
+        duhaStart: formatTime(duhaStart, city.tz),
+        duhaEnd: formatTime(duhaEnd, city.tz),
         dhuhr: formatTime(pt.dhuhr, city.tz),
         asr: formatTime(pt.asr, city.tz),
         maghrib: formatTime(pt.maghrib, city.tz),
         isha: formatTime(pt.isha, city.tz),
+        middleOfNight: formatTime(sunnah.middleOfTheNight, city.tz),
+        lastThirdOfNight: formatTime(sunnah.lastThirdOfTheNight, city.tz),
         nextName,
         countdown,
     };
@@ -90,7 +104,7 @@ function buildCityPage(page, Markup) {
     rows.push([Markup.button.callback('الرجوع للقائمة الرئيسية 🏠', 'start')]);
 
     return {
-        message: `<b>🕌 اختر مدينتك لعرض مواقيت الصلاة (${cities.length} مدينة)</b>\n📄 صفحة ${safePage} من ${totalPages}:`,
+        message: `<b>🕌 اختر مدينتك لعرض مواقيت الصلاة والسنن المؤقتة (${cities.length} مدينة)</b>\n📄 صفحة ${safePage} من ${totalPages}:`,
         keyboard: Markup.inlineKeyboard(rows),
     };
 }
@@ -98,19 +112,54 @@ function buildCityPage(page, Markup) {
 function renderPrayerMessage(city, Markup) {
     const s = computePrayerSchedule(city);
     const message =
-        `<b>🕌 مواقيت الصلاة – ${city.name}</b>\n\n` +
+        `<b>🕌 مواقيت الصلاة والسنن – ${city.name}</b>\n\n` +
         `🌅 الفجر: <b>${s.fajr}</b>\n` +
         `☀️ الشروق: <b>${s.sunrise}</b>\n` +
         `🕛 الظهر: <b>${s.dhuhr}</b>\n` +
         `🌤️ العصر: <b>${s.asr}</b>\n` +
         `🌇 المغرب: <b>${s.maghrib}</b>\n` +
         `🌙 العشاء: <b>${s.isha}</b>\n\n` +
+        `🌿 <b>أوقات السنن المؤقتة اليوم:</b>\n` +
+        `• ☀️ صلاة الضحى: <b>${s.duhaStart}</b> – <b>${s.duhaEnd}</b>\n` +
+        `• 🌌 منتصف الليل: <b>${s.middleOfNight}</b>\n` +
+        `• 🌠 بداية الثلث الأخير (قيام الليل): <b>${s.lastThirdOfNight}</b>\n\n` +
         `⏳ الصلاة القادمة: <b>${s.nextName}</b> (متبقي <b>${s.countdown}</b>)`;
 
     const keyboard = Markup.inlineKeyboard([
         [
             Markup.button.callback('🔄 تحديث الوقت', `prayer_city_${city.key}`),
             Markup.button.callback('🌍 تغيير المدينة', 'prayer_choose_city'),
+        ],
+        [
+            Markup.button.callback('⚙️ تفعيل تنبيه الضحى والقيام', 'notification_settings'),
+            Markup.button.callback('🕌 عباداتي اليوم', 'worship_hub'),
+        ],
+        [Markup.button.callback('الرجوع للقائمة الرئيسية 🏠', 'start')],
+    ]);
+
+    return { message, keyboard };
+}
+
+function renderSunnahTimesMessage(city, Markup) {
+    const s = computePrayerSchedule(city);
+    const message =
+        `<b>⏰ مُنبه السنن المؤقتة – ${city.name}</b>\n\n` +
+        `☀️ <b>صلاة الضحى (صلاة الأوابين):</b>\n` +
+        `تبدأ <b>${s.duhaStart}</b> وتنتهي قبل الظهر في <b>${s.duhaEnd}</b>.\n\n` +
+        `🌙 <b>صلاة الوتر:</b>\n` +
+        `تبدأ بعد صلاة العشاء (<b>${s.isha}</b>) وحتى أذان الفجر.\n\n` +
+        `🌌 <b>منتصف الليل الشرعي:</b> <b>${s.middleOfNight}</b>\n` +
+        `🌠 <b>بداية الثلث الأخير من الليل (قيام الليل):</b> <b>${s.lastThirdOfNight}</b>\n\n` +
+        `💡 يمكنك تفعيل تذكيرات الضحى والوتر وقيام الليل التلقائية حسب توقيت مدينتك من <b>إعدادات الإشعارات ⚙️</b>.`;
+
+    const keyboard = Markup.inlineKeyboard([
+        [
+            Markup.button.callback('⚙️ ضبط تنبيهات الضحى والقيام', 'notification_settings'),
+            Markup.button.callback('🌍 تغيير المدينة', 'prayer_choose_city'),
+        ],
+        [
+            Markup.button.callback('🕌 كل مواقيت الصلاة', `prayer_city_${city.key}`),
+            Markup.button.callback('🔙 عباداتي اليوم', 'worship_hub'),
         ],
         [Markup.button.callback('الرجوع للقائمة الرئيسية 🏠', 'start')],
     ]);
@@ -123,7 +172,7 @@ export default async function prayerTimesButton(client, Markup) {
         await ctx.answerCbQuery().catch(() => {});
         await saveChatFromCtx(ctx, client);
         const record = readChatRecord(ctx?.chat?.id);
-        const savedCity = record?.prayerCity ? cities.find((c) => c.key === record.prayerCity) : null;
+        const savedCity = record?.prayerCity ? getCityByKey(record.prayerCity) : null;
 
         if (savedCity) {
             const { message, keyboard } = renderPrayerMessage(savedCity, Markup);
@@ -134,24 +183,35 @@ export default async function prayerTimesButton(client, Markup) {
         }
     });
 
+    client.action('prayer_sunnah_times', async (ctx) => {
+        await ctx.answerCbQuery().catch(() => {});
+        await saveChatFromCtx(ctx, client);
+        const record = readChatRecord(ctx?.chat?.id);
+        const savedCity = record?.prayerCity ? getCityByKey(record.prayerCity) : null;
+
+        if (savedCity) {
+            const { message, keyboard } = renderSunnahTimesMessage(savedCity, Markup);
+            await safeEditOrReply(ctx, message, keyboard);
+        } else {
+            const { message, keyboard } = buildCityPage(1, Markup);
+            await safeEditOrReply(ctx, message, keyboard);
+        }
+    });
+
     client.action('prayer_choose_city', async (ctx) => {
         await ctx.answerCbQuery().catch(() => {});
         const { message, keyboard } = buildCityPage(1, Markup);
-        await ctx.editMessageText(message, { parse_mode: 'HTML', reply_markup: keyboard.reply_markup }).catch(async () => {
-            await ctx.reply(message, { parse_mode: 'HTML', reply_markup: keyboard.reply_markup });
-        });
+        await safeEditOrReply(ctx, message, keyboard);
     });
 
     client.action(/^prayer_page_(\d+)$/, async (ctx) => {
         await ctx.answerCbQuery().catch(() => {});
         const { message, keyboard } = buildCityPage(Number(ctx.match[1]), Markup);
-        await ctx.editMessageText(message, { parse_mode: 'HTML', reply_markup: keyboard.reply_markup }).catch(async () => {
-            await ctx.reply(message, { parse_mode: 'HTML', reply_markup: keyboard.reply_markup });
-        });
+        await safeEditOrReply(ctx, message, keyboard);
     });
 
     client.action(/^prayer_city_([a-z]+)$/, async (ctx) => {
-        const city = cities.find((c) => c.key === ctx.match[1]);
+        const city = getCityByKey(ctx.match[1]);
         if (!city) return;
 
         await saveChatFromCtx(ctx, client);
@@ -161,8 +221,6 @@ export default async function prayerTimesButton(client, Markup) {
 
         await ctx.answerCbQuery(`✅ ${city.name}`).catch(() => {});
         const { message, keyboard } = renderPrayerMessage(city, Markup);
-        await ctx.editMessageText(message, { parse_mode: 'HTML', reply_markup: keyboard.reply_markup }).catch(async () => {
-            await ctx.reply(message, { parse_mode: 'HTML', reply_markup: keyboard.reply_markup });
-        });
+        await safeEditOrReply(ctx, message, keyboard);
     });
 }

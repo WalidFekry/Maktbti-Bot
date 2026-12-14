@@ -5,6 +5,7 @@
  */
 export default function createStartKeyboard(Markup) {
     return Markup.inlineKeyboard([
+        [Markup.button.callback('عباداتي اليوم 🕌', 'worship_hub'), Markup.button.callback('تعلّم الإسلام 📖', 'learning_hub'), Markup.button.callback('المجتمع والختمات 🤝', 'community_hub')],
         [Markup.button.callback('قرآن كريم 📖', 'quran'), Markup.button.callback('قراءة القرآن 🔍', 'quran_reader'), Markup.button.callback('ختمة القرآن 🎯', 'khatma')],
         [Markup.button.callback('مقاصد السور 📌', 'surah_overview'), Markup.button.callback('آية وتفسير 🌾', 'tafseer'), Markup.button.callback('مواقيت الصلاة 🕌', 'prayer_times')],
         [Markup.button.callback('حصن المسلم 🏰', 'hisnmuslim'), Markup.button.callback('أذكار الصباح ☀️', 'adhkar_routine'), Markup.button.callback('المسبحة 📿', 'tasbeeh')],

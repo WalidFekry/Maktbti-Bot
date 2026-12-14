@@ -2,6 +2,7 @@ import { saveChatFromCtx } from '../module/database_telegram.js';
 import escapeHtml from '../module/escapeHtml.js';
 import { checkCardRateLimit, generateAyahCard } from '../module/cardStudio.js';
 import { getEffectiveFooterName } from '../module/userPrefs.js';
+import { safeEditOrReply } from '../module/uiHelpers.js';
 import {
     hadiths,
     HADITH_CATEGORIES,
@@ -106,9 +107,7 @@ export default async function hadithButton(client, Markup) {
         if (!random) return;
 
         const { message, keyboard } = formatHadith(random, Markup);
-        await ctx.editMessageText(message, { parse_mode: 'HTML', reply_markup: keyboard.reply_markup }).catch(async () => {
-            await ctx.reply(message, { parse_mode: 'HTML', reply_markup: keyboard.reply_markup });
-        });
+        await safeEditOrReply(ctx, message, keyboard);
     });
 
     client.action(/^hadith_id_(\d+)$/, async (ctx) => {
@@ -117,9 +116,7 @@ export default async function hadithButton(client, Markup) {
         if (!found) return;
 
         const { message, keyboard } = formatHadith(found, Markup);
-        await ctx.editMessageText(message, { parse_mode: 'HTML', reply_markup: keyboard.reply_markup }).catch(async () => {
-            await ctx.reply(message, { parse_mode: 'HTML', reply_markup: keyboard.reply_markup });
-        });
+        await safeEditOrReply(ctx, message, keyboard);
     });
 
     client.action(/^hadith_card_(\d+)$/, async (ctx) => {
@@ -134,17 +131,20 @@ export default async function hadithButton(client, Markup) {
         }
         await ctx.answerCbQuery('🎨 جاري تصميم بطاقة الحديث...').catch(() => {});
         try {
-            const buffer = await generateAyahCard({
+            const result = await generateAyahCard({
                 title: `${hadith.category} — ${hadith.source}`,
                 mainText: extractCardText(hadith),
                 footerName: getEffectiveFooterName(ctx),
                 themeKey: 'emerald',
             });
+            if (!result?.success || !result?.buffer) {
+                throw new Error('Hadith card buffer generation failed');
+            }
             const caption =
                 `<b>🎨 بطاقة حديث نبوي شريف</b>\n` +
                 `📚 ${escapeHtml(hadith.source)}\n\n#بوت_مكتبتي | @maktbti_bot`;
             await ctx.replyWithPhoto(
-                { source: buffer },
+                { source: result.buffer, filename: `hadith_${hadith.id}.jpeg` },
                 {
                     caption,
                     parse_mode: 'HTML',
@@ -175,20 +175,13 @@ export default async function hadithButton(client, Markup) {
         const text =
             `<b>📜 مكتبة الأحاديث النبوية الصحيحة (${hadiths.length} حديث موثق)</b>\n\n` +
             `اختر الكتاب الذي تريد تصفحه أو ابحث بالكلمة أو الرقم:`;
-        await ctx.editMessageText(text, {
-            parse_mode: 'HTML',
-            reply_markup: Markup.inlineKeyboard(rows).reply_markup,
-        }).catch(async () => {
-            await ctx.reply(text, { parse_mode: 'HTML', reply_markup: Markup.inlineKeyboard(rows).reply_markup });
-        });
+        await safeEditOrReply(ctx, text, Markup.inlineKeyboard(rows));
     });
 
     client.action(/^hadith_cat_([a-z]+)_(\d+)$/, async (ctx) => {
         await ctx.answerCbQuery().catch(() => {});
         const { message, keyboard } = renderCategoryPage(ctx.match[1], Number(ctx.match[2]), Markup);
-        await ctx.editMessageText(message, { parse_mode: 'HTML', reply_markup: keyboard.reply_markup }).catch(async () => {
-            await ctx.reply(message, { parse_mode: 'HTML', reply_markup: keyboard.reply_markup });
-        });
+        await safeEditOrReply(ctx, message, keyboard);
     });
 
     client.action('hadith_search', async (ctx) => {

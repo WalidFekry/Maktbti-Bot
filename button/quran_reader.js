@@ -2,6 +2,8 @@ import fs from 'fs-extra';
 import path from 'path';
 import { saveChatFromCtx } from '../module/database_telegram.js';
 import normalizeArabic from '../module/arabicNormalize.js';
+import { readChatRecord, updateChatRecord } from '../module/userPrefs.js';
+import { safeEditOrReply } from '../module/uiHelpers.js';
 
 const __dirname = path.resolve();
 const quran = fs.readJsonSync(path.join(__dirname, './files/json/quran.json'));
@@ -56,6 +58,10 @@ export function renderVerseView(suraNo, ayaNo, Markup) {
         Markup.button.callback('⭐ حفظ في المفضلة', `fav_ayah_${sura.number}_${verse.id}`),
     ]);
     rows.push([
+        Markup.button.callback('🔖 حفظ موضع القراءة', `qread_bm_${sura.number}_${verse.id}`),
+        Markup.button.callback('📖 أكمل من الفاصل', 'qread_resume'),
+    ]);
+    rows.push([
         Markup.button.callback('📌 مقاصد السورة', `surah_ov_${sura.number}`),
         Markup.button.callback('🔍 بحث جديد', 'quran_reader'),
     ]);
@@ -88,8 +94,13 @@ export function renderSurahPage(suraNo, page, Markup) {
         navRow.push(Markup.button.callback('التالي ⬅️', `qread_p_${sura.number}_${safePage + 1}`));
     }
 
+    const firstAyaOnPage = slice[0]?.id || 1;
     const rows = [];
     if (navRow.length) rows.push(navRow);
+    rows.push([
+        Markup.button.callback('🔖 حفظ موضع القراءة هنا', `qread_bm_${sura.number}_${firstAyaOnPage}`),
+        Markup.button.callback('📖 أكمل من الفاصل', 'qread_resume'),
+    ]);
     rows.push([Markup.button.callback('🔍 بحث عن سورة أو آية أخرى', 'quran_reader')]);
     rows.push([Markup.button.callback('الرجوع للقائمة الرئيسية 🏠', 'start')]);
 
@@ -129,8 +140,34 @@ export default async function quranReaderButton(client, Markup) {
         await ctx.answerCbQuery().catch(() => {});
         const view = renderSurahPage(ctx.match[1], Number(ctx.match[2]), Markup);
         if (!view) return;
-        await ctx.editMessageText(view.message, { parse_mode: 'HTML', reply_markup: view.keyboard.reply_markup }).catch(async () => {
-            await ctx.reply(view.message, { parse_mode: 'HTML', reply_markup: view.keyboard.reply_markup });
+        await safeEditOrReply(ctx, view.message, view.keyboard);
+    });
+
+    client.action(/^qread_bm_(\d+)_(\d+)$/, async (ctx) => {
+        const suraNo = Number(ctx.match[1]);
+        const ayaNo = Number(ctx.match[2]);
+        const sura = quran.find((s) => Number(s.number) === suraNo);
+        if (!sura) return;
+        await saveChatFromCtx(ctx, client);
+        updateChatRecord(ctx?.chat?.id, (data) => {
+            data.quranBookmark = {
+                sura: suraNo,
+                aya: ayaNo,
+                suraName: sura.name,
+                savedAt: new Date().toISOString().slice(0, 10),
+            };
         });
+        await ctx.answerCbQuery(`🔖 تم حفظ الفاصل: سورة ${sura.name} – آية ${ayaNo}`).catch(() => {});
+    });
+
+    client.action('qread_resume', async (ctx) => {
+        await saveChatFromCtx(ctx, client);
+        const bm = readChatRecord(ctx?.chat?.id)?.quranBookmark;
+        if (!bm?.sura || !bm?.aya) {
+            return ctx.answerCbQuery('ℹ️ لم تحفظ موضع قراءة بعد؛ اضغط «🔖 حفظ موضع القراءة» عند أي آية.', { show_alert: true }).catch(() => {});
+        }
+        await ctx.answerCbQuery(`📖 متابعة سورة ${bm.suraName} – آية ${bm.aya}`).catch(() => {});
+        const view = renderVerseView(bm.sura, bm.aya, Markup);
+        if (view) await safeEditOrReply(ctx, view.message, view.keyboard);
     });
 }

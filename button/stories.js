@@ -5,8 +5,9 @@ import normalizeArabic from '../module/arabicNormalize.js';
 import escapeHtml from '../module/escapeHtml.js';
 import { checkCardRateLimit, generateAyahCard } from '../module/cardStudio.js';
 import { getEffectiveFooterName } from '../module/userPrefs.js';
+import { safeEditOrReply } from '../module/uiHelpers.js';
 
-const stories = fs.readJsonSync(path.join(path.resolve(), './files/json/stories.json'));
+export const stories = fs.readJsonSync(path.join(path.resolve(), './files/json/stories.json'));
 
 const CATEGORY_DEFS = [
     { key: 'prophets', name: 'قصص الأنبياء', icon: '🕌' },
@@ -141,9 +142,7 @@ export default async function storiesButton(client, Markup) {
         if (!story) return;
 
         const { message, keyboard } = renderStory(story, Markup);
-        await ctx.editMessageText(message, { parse_mode: 'HTML', reply_markup: keyboard.reply_markup }).catch(async () => {
-            await ctx.reply(message, { parse_mode: 'HTML', reply_markup: keyboard.reply_markup });
-        });
+        await safeEditOrReply(ctx, message, keyboard);
     });
 
     client.action(/^story_card_(\d+)$/, async (ctx) => {
@@ -158,18 +157,21 @@ export default async function storiesButton(client, Markup) {
         }
         await ctx.answerCbQuery('🎨 جاري تصميم بطاقة العبرة...').catch(() => {});
         try {
-            const buffer = await generateAyahCard({
+            const result = await generateAyahCard({
                 title: `${story.category} — ${story.title}`,
                 mainText: story.lesson,
                 footerName: getEffectiveFooterName(ctx),
                 themeKey: 'parchment',
             });
+            if (!result?.success || !result?.buffer) {
+                throw new Error('Story card buffer generation failed');
+            }
             const caption =
                 `<b>🎨 عبرة من قصة: ${escapeHtml(story.title)}</b>` +
                 (story.source ? `\n📖 ${escapeHtml(story.source)}` : '') +
                 `\n\n#بوت_مكتبتي | @maktbti_bot`;
             await ctx.replyWithPhoto(
-                { source: buffer },
+                { source: result.buffer, filename: `story_${story.id}.jpeg` },
                 {
                     caption,
                     parse_mode: 'HTML',
@@ -203,19 +205,12 @@ export default async function storiesButton(client, Markup) {
         rows.push([Markup.button.callback('الرجوع للقائمة الرئيسية 🏠', 'start')]);
 
         const text = `<b>📚 مكتبة القصص الإسلامية (${stories.length} قصة موثقة)</b>\n\nاختر القسم الذي تريد تصفحه أو ابحث بالكلمة أو الرقم:`;
-        await ctx.editMessageText(text, {
-            parse_mode: 'HTML',
-            reply_markup: Markup.inlineKeyboard(rows).reply_markup,
-        }).catch(async () => {
-            await ctx.reply(text, { parse_mode: 'HTML', reply_markup: Markup.inlineKeyboard(rows).reply_markup });
-        });
+        await safeEditOrReply(ctx, text, Markup.inlineKeyboard(rows));
     });
 
     client.action(/^stories_cat_([a-z]+)_(\d+)$/, async (ctx) => {
         await ctx.answerCbQuery().catch(() => {});
         const { message, keyboard } = renderCategoryPage(ctx.match[1], Number(ctx.match[2]), Markup);
-        await ctx.editMessageText(message, { parse_mode: 'HTML', reply_markup: keyboard.reply_markup }).catch(async () => {
-            await ctx.reply(message, { parse_mode: 'HTML', reply_markup: keyboard.reply_markup });
-        });
+        await safeEditOrReply(ctx, message, keyboard);
     });
 }

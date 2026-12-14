@@ -1,6 +1,8 @@
 import moment from 'moment-hijri';
 import { saveChatFromCtx } from '../module/database_telegram.js';
 import { checkCardRateLimit, generateAyahCard } from '../module/cardStudio.js';
+import { getAdjustedHijriMoment } from '../module/smartCalendar.js';
+import { readChatRecord } from '../module/userPrefs.js';
 
 const OCCASIONS = [
     { name: '🌙 شهر رمضان المبارك', iMonth: 9, iDay: 1 },
@@ -12,8 +14,8 @@ const OCCASIONS = [
     { name: '📿 يوم عاشوراء', iMonth: 1, iDay: 10 },
 ];
 
-export function getUpcomingOccasions() {
-    const now = moment().startOf('day');
+export function getUpcomingOccasions(userOffset = null) {
+    const now = getAdjustedHijriMoment(userOffset).startOf('day');
     const currentHYear = now.iYear();
 
     return OCCASIONS.map((occ) => {
@@ -26,7 +28,7 @@ export function getUpcomingOccasions() {
             ...occ,
             daysLeft,
             hijriDate: target.locale('ar-SA').format('iD iMMMM iYYYY'),
-            gregDate: target.locale('en').format('YYYY/M/D'),
+            gregDate: moment().startOf('day').add(daysLeft, 'days').locale('en').format('YYYY/M/D'),
         };
     }).sort((a, b) => a.daysLeft - b.daysLeft);
 }
@@ -36,8 +38,10 @@ export default async function islamicCountdownButton(client, Markup) {
         await ctx.answerCbQuery().catch(() => {});
         await saveChatFromCtx(ctx, client);
 
-        const list = getUpcomingOccasions();
-        const todayHijri = moment().locale('ar-SA').format('iD iMMMM iYYYY');
+        const record = readChatRecord(ctx?.chat?.id) || {};
+        const offset = Number.isInteger(record?.hijriOffset) ? record.hijriOffset : null;
+        const list = getUpcomingOccasions(offset);
+        const todayHijri = getAdjustedHijriMoment(offset).locale('ar-SA').format('iD iMMMM iYYYY');
 
         let message = `<b>🌙 العدّ التنازلي للمناسبات الإسلامية</b>\n`;
         message += `📅 اليوم: <b>${todayHijri} هـ</b>\n\n`;

@@ -30,6 +30,11 @@ import prayerTimes from './prayer_times.js';
 import surahOverview from './surah_overview.js';
 import dailyMission from './daily_mission.js';
 import quote from './quote.js';
+import fasting from './fasting.js';
+import worshipChecklist from './worship_checklist.js';
+import islamicLearning from './islamic_learning.js';
+import memorize from './memorize.js';
+import community from './community.js';
 
 export default async function button(client, Markup) {
     try {
@@ -63,6 +68,11 @@ export default async function button(client, Markup) {
         await surahOverview(client, Markup);
         await dailyMission(client, Markup);
         await quote(client, Markup);
+        await fasting(client, Markup);
+        await worshipChecklist(client, Markup);
+        await islamicLearning(client, Markup);
+        await memorize(client, Markup);
+        await community(client, Markup);
         await notificationSettings(client, Markup);
         await cardStudio(client, Markup);
     } catch (error) {

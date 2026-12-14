@@ -12,7 +12,7 @@ function loadState() {
     } catch {
         // ignore corrupt state
     }
-    return { cursors: {}, sentSeasons: {} };
+    return { cursors: {}, sentSeasons: {}, hijriOffset: 0 };
 }
 
 function saveState(state) {
@@ -24,10 +24,25 @@ function saveState(state) {
     }
 }
 
+export function getGlobalHijriOffset() {
+    const state = loadState();
+    const val = Number(state.hijriOffset);
+    return Number.isInteger(val) && val >= -2 && val <= 2 ? val : 0;
+}
+
+export function setGlobalHijriOffset(offset) {
+    const num = Number(offset);
+    if (!Number.isInteger(num) || num < -2 || num > 2) return false;
+    const state = loadState();
+    state.hijriOffset = num;
+    saveState(state);
+    return true;
+}
+
 /**
  * Returns the next sequential index for a content list (wrapping around without repeating until full cycle).
- * @param {string} key - Cursor name (e.g. 'photo', 'hadith', 'story').
- * @param {number} length - Total number of items in the dataset.
+ * @param {string} key
+ * @param {number} length
  * @returns {number}
  */
 export function nextRotatedIndex(key, length) {
@@ -42,19 +57,20 @@ export function nextRotatedIndex(key, length) {
 }
 
 /**
- * Checks whether a seasonal campaign key (e.g. '1448-9-1') has already been sent, and marks it sent if not.
+ * Checks whether a seasonal/event key has already been sent, and marks it sent if not.
  * @param {string} seasonKey
- * @returns {boolean} True if not sent yet (caller should proceed), false if already sent.
+ * @returns {boolean}
  */
 export function claimSeasonKey(seasonKey) {
     const state = loadState();
     state.sentSeasons = state.sentSeasons || {};
     if (state.sentSeasons[seasonKey]) return false;
     state.sentSeasons[seasonKey] = new Date().toISOString();
-    // Keep last 100 seasonal keys
     const keys = Object.keys(state.sentSeasons);
-    if (keys.length > 100) {
-        delete state.sentSeasons[keys[0]];
+    if (keys.length > 250) {
+        for (const k of keys.slice(0, keys.length - 250)) {
+            delete state.sentSeasons[k];
+        }
     }
     saveState(state);
     return true;
