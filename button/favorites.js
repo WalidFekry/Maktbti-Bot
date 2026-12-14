@@ -3,11 +3,11 @@ import path from 'path';
 import { saveChatFromCtx } from '../module/database_telegram.js';
 import { readChatRecord, updateChatRecord } from '../module/userPrefs.js';
 import escapeHtml from '../module/escapeHtml.js';
+import { getHadithById } from '../module/hadithStore.js';
 
 const __dirname = path.resolve();
 const mp3quran = fs.readJsonSync(path.join(__dirname, './files/json/mp3quran.json'));
 const quran = fs.readJsonSync(path.join(__dirname, './files/json/quran.json'));
-const nawawi = fs.readJsonSync(path.join(__dirname, './files/json/nawawi40.json'));
 
 export default async function favoritesButton(client, Markup) {
     async function showFavorites(ctx, edit = false) {
@@ -81,7 +81,7 @@ export default async function favoritesButton(client, Markup) {
     client.action(/^fav_hadith_(\d+)$/, async (ctx) => {
         await saveChatFromCtx(ctx, client);
         const hId = Number(ctx.match[1]);
-        const hadith = nawawi.find((h) => h.id === hId);
+        const hadith = getHadithById(hId);
         if (!hadith) return;
 
         let added = false;

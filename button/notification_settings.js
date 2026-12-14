@@ -6,7 +6,7 @@ const __dirname = path.resolve();
 
 export const NOTIFICATION_TOPICS = [
     { key: 'adhkar', label: 'أذكار الصباح والمساء ☀️' },
-    { key: 'hadith', label: 'حديث يومي من الأربعين 📜' },
+    { key: 'hadith', label: 'حديث نبوي يومي 📜' },
     { key: 'story', label: 'قصة وعبرة يومية 📚' },
     { key: 'hijri', label: 'التقويم الهجري 📅' },
     { key: 'quran', label: 'تلاوة القرآن اليومية 🎧' },

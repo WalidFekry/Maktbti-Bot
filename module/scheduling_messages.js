@@ -12,6 +12,7 @@ import { removeDeadChat } from "./database_telegram.js";
 import escapeHtml from "./escapeHtml.js";
 import { nextRotatedIndex, claimSeasonKey } from "./schedulerState.js";
 import { getTodaySeasonalCampaign } from "./seasonalCampaigns.js";
+import { hadiths as allHadiths } from "./hadithStore.js";
 
 const ADMIN_ID = 351688450;
 
@@ -369,25 +370,29 @@ export default async function scheduling_messages(client) {
       }
     }
 
-    // 📜 حديث يومي من الأربعين النووية بدون تكرار (10:30 AM)
+    // 📜 حديث يومي من مكتبة الأحاديث الصحيحة بدون تكرار (10:30 AM)
     if (time_hadith.includes(time)) {
       const hadithUsers = GetAllUsers.filter((u) => isSubscribed(u, "hadith"));
-      const nawawi = fs.readJsonSync(path.join(__dirname, "./files/json/nawawi40.json"));
-      const idx = nextRotatedIndex("hadith", nawawi.length);
-      const h = nawawi[idx];
+      const idx = nextRotatedIndex("hadith", allHadiths.length);
+      const h = allHadiths[idx];
       if (h) {
+        const bodyBlock = h.narrator
+          ? `عن ${escapeHtml(h.narrator)}: «${escapeHtml(h.text)}»`
+          : escapeHtml(h.text);
+        const benefitLine = h.benefit ? `\n💡 <b>الفائدة:</b> ${escapeHtml(h.benefit)}` : "";
         const msg =
-          `<b>📜 حديث اليوم – الأربعون النووية (${h.id}/${nawawi.length})</b>\n` +
-          `<b>🏷️ ${h.title}</b>\n\n` +
-          `عن ${h.narrator}: «${h.text}»\n\n` +
-          `📚 <b>المصدر:</b> ${h.source}\n` +
-          `💡 <b>الفائدة:</b> ${h.benefit}\n\n#بوت_مكتبتي | @maktbti_bot`;
+          `<b>📜 حديث اليوم – ${escapeHtml(h.category)} (${h.id}/${allHadiths.length})</b>\n` +
+          `<b>🏷️ ${escapeHtml(h.title)}</b>\n\n` +
+          `${bodyBlock}\n\n` +
+          `📚 <b>المصدر:</b> ${escapeHtml(h.source)}` +
+          `${benefitLine}\n\n#بوت_مكتبتي | @maktbti_bot`;
         const markup = {
           inline_keyboard: [
             [
               { text: "⭐ حفظ في المفضلة", callback_data: `fav_hadith_${h.id}` },
-              { text: "📜 الحديث التالي", callback_data: `hadith_id_${h.id < nawawi.length ? h.id + 1 : 1}` },
+              { text: "📜 الحديث التالي", callback_data: `hadith_id_${h.id < allHadiths.length ? h.id + 1 : 1}` },
             ],
+            [{ text: "📋 تصفح أقسام الأحاديث", callback_data: "hadith_list" }],
           ],
         };
         await safeBroadcast("time_hadith", async () => {

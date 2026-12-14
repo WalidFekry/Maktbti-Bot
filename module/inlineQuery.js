@@ -1,15 +1,15 @@
 import fs from 'fs-extra';
 import path from 'path';
 import normalizeArabic from './arabicNormalize.js';
+import escapeHtml from './escapeHtml.js';
+import { getRandomHadith, searchHadiths } from './hadithStore.js';
 
 const __dirname = path.resolve();
 const tafseer = fs.readJsonSync(path.join(__dirname, './files/json/tafseerMouaser.json'));
-const nawawi = fs.readJsonSync(path.join(__dirname, './files/json/nawawi40.json'));
 const namesOfAllah = fs.readJsonSync(path.join(__dirname, './files/json/Names_Of_Allah.json'));
 const hisnmuslim = fs.readJsonSync(path.join(__dirname, './files/json/hisnmuslim.json'));
 
 const tafseerIndex = tafseer.map((item) => ({ item, text: normalizeArabic(`${item.sura_name_ar} ${item.aya_text_emlaey}`) }));
-const nawawiIndex = nawawi.map((item) => ({ item, text: normalizeArabic(`${item.title} ${item.text}`) }));
 const namesIndex = namesOfAllah.map((item) => ({ item, text: normalizeArabic(`${item.name} ${item.text}`) }));
 const hisnIndex = hisnmuslim.map((item) => ({ item, text: normalizeArabic(item.category) }));
 
@@ -33,16 +33,17 @@ export function buildInlineResults(rawQuery) {
             },
         });
 
-        const randHadith = nawawi[Math.floor(Math.random() * nawawi.length)];
+        const randHadith = getRandomHadith();
         results.push({
             type: 'article',
             id: `rand_hadith_${randHadith.id}`,
-            title: `📜 حديث نبوي: ${randHadith.title}`,
+            title: `📜 حديث نبوي: ${randHadith.title.slice(0, 70)}`,
             description: randHadith.text.slice(0, 80),
             input_message_content: {
                 message_text:
-                    `<b>📜 ${randHadith.title}</b>\n\n«${randHadith.text}»\n\n` +
-                    `📚 ${randHadith.source}\n@maktbti_bot`,
+                    `<b>📜 ${escapeHtml(randHadith.category)} – ${escapeHtml(randHadith.title)}</b>\n\n` +
+                    `${escapeHtml(randHadith.text)}\n\n` +
+                    `📚 ${escapeHtml(randHadith.source)}\n@maktbti_bot`,
                 parse_mode: 'HTML',
             },
         });
@@ -84,25 +85,22 @@ export function buildInlineResults(rawQuery) {
         }
     }
 
-    // 2) 40 Nawawi Hadiths
-    let hadithCount = 0;
-    for (const { item: h, text } of nawawiIndex) {
-        if (text.includes(q)) {
-            results.push({
-                type: 'article',
-                id: `hadith_${h.id}`,
-                title: `📜 ${h.title}`,
-                description: h.text.slice(0, 90),
-                input_message_content: {
-                    message_text:
-                        `<b>📜 الأربعون النووية – ${h.title}</b>\n\n«${h.text}»\n\n` +
-                        `📚 ${h.source}\n@maktbti_bot`,
-                    parse_mode: 'HTML',
-                },
-            });
-            hadithCount += 1;
-            if (hadithCount >= 4) break;
-        }
+    // 2) Authentic Hadiths (1,000 curated)
+    const matchedHadiths = searchHadiths(rawQuery, 4);
+    for (const h of matchedHadiths) {
+        results.push({
+            type: 'article',
+            id: `hadith_${h.id}`,
+            title: `📜 ${h.title.slice(0, 72)}`,
+            description: h.text.slice(0, 90),
+            input_message_content: {
+                message_text:
+                    `<b>📜 ${escapeHtml(h.category)} – ${escapeHtml(h.title)}</b>\n\n` +
+                    `${escapeHtml(h.text)}\n\n` +
+                    `📚 ${escapeHtml(h.source)}\n@maktbti_bot`,
+                parse_mode: 'HTML',
+            },
+        });
     }
 
     // 3) Names of Allah

@@ -1,19 +1,21 @@
-import fs from 'fs-extra';
-import path from 'path';
 import { Scenes, Markup } from 'telegraf';
-import normalizeArabic from '../module/arabicNormalize.js';
 import { formatHadith } from '../button/hadith.js';
+import { getHadithsCount, getHadithById, searchHadiths } from '../module/hadithStore.js';
 
-const nawawi = fs.readJsonSync(path.join(path.resolve(), './files/json/nawawi40.json'));
-const backButton = Markup.inlineKeyboard([[Markup.button.callback('الرجوع للقائمة الرئيسية 🏠', 'start')]]);
+const backButtons = Markup.inlineKeyboard([
+    [Markup.button.callback('📋 أقسام وفهرس الأحاديث', 'hadith_list')],
+    [Markup.button.callback('الرجوع للقائمة الرئيسية 🏠', 'start')],
+]);
 
 export default new Scenes.WizardScene(
     'hadith',
     async (ctx) => {
+        const total = getHadithsCount();
         const message =
-            '<b>📜 البحث في الأربعين النووية</b>\n\n' +
-            'أرسل <b>رقم الحديث</b> (من 1 إلى 42) أو <b>كلمة مفتاحية</b> (مثل: النية، الصدقة، الغضب، الأخوة):';
-        await ctx.reply(message, { parse_mode: 'HTML', reply_markup: backButton.reply_markup });
+            `<b>📜 البحث في مكتبة الأحاديث الصحيحة (${total} حديث)</b>\n\n` +
+            `أرسل <b>رقم الحديث</b> (من <code>1</code> إلى <code>${total}</code>) أو <b>كلمة مفتاحية</b>\n` +
+            `(مثل: <code>الصلاة</code>، <code>الصدقة</code>، <code>بر الوالدين</code>، <code>النية</code>، <code>التوبة</code>، <code>الحياء</code>):`;
+        await ctx.reply(message, { parse_mode: 'HTML', reply_markup: backButtons.reply_markup });
         return ctx.wizard.next();
     },
     async (ctx, next) => {
@@ -24,22 +26,24 @@ export default new Scenes.WizardScene(
         const body = ctx?.message?.text?.trim();
         if (!body) return ctx.scene.enter('start');
 
-        const num = Number(body);
-        if (Number.isInteger(num) && num >= 1 && num <= nawawi.length) {
-            const found = nawawi.find((h) => h.id === num);
-            const { message, keyboard } = formatHadith(found, Markup);
-            await ctx.reply(message, { parse_mode: 'HTML', reply_markup: keyboard.reply_markup });
+        const total = getHadithsCount();
+        if (/^\d+$/.test(body)) {
+            const found = getHadithById(Number(body));
+            if (found) {
+                const { message, keyboard } = formatHadith(found, Markup);
+                await ctx.reply(message, { parse_mode: 'HTML', reply_markup: keyboard.reply_markup });
+                return ctx.wizard.selectStep(1);
+            }
+            await ctx.reply(`❌ لا يوجد حديث بهذا الرقم. أرسل رقماً بين 1 و ${total}.`, {
+                reply_markup: backButtons.reply_markup,
+            });
             return ctx.wizard.selectStep(1);
         }
 
-        const query = normalizeArabic(body);
-        const matches = nawawi.filter((h) =>
-            normalizeArabic(`${h.title} ${h.text} ${h.narrator} ${h.benefit}`).includes(query)
-        );
-
+        const matches = searchHadiths(body, 8);
         if (!matches.length) {
-            await ctx.reply('❌ لم يتم العثور على حديث مطابق. جرّب كلمة أخرى أو أرسل رقماً من 1 إلى 42.', {
-                reply_markup: backButton.reply_markup,
+            await ctx.reply(`❌ لم يتم العثور على حديث مطابق. جرّب كلمة أخرى أو أرسل رقماً من 1 إلى ${total}.`, {
+                reply_markup: backButtons.reply_markup,
             });
             return ctx.wizard.selectStep(1);
         }
@@ -50,12 +54,13 @@ export default new Scenes.WizardScene(
             return ctx.wizard.selectStep(1);
         }
 
-        const rows = matches.slice(0, 8).map((h) => [
-            Markup.button.callback(`${h.id}- ${h.title}`, `hadith_id_${h.id}`),
+        const rows = matches.map((h) => [
+            Markup.button.callback(`${h.id}- ${h.title}`.slice(0, 56), `hadith_id_${h.id}`),
         ]);
+        rows.push([Markup.button.callback('📋 أقسام وفهرس الأحاديث', 'hadith_list')]);
         rows.push([Markup.button.callback('الرجوع للقائمة الرئيسية 🏠', 'start')]);
 
-        await ctx.reply(`🔍 تم العثور على <b>${matches.length}</b> أحاديث مطابقة، اختر أحدها:`, {
+        await ctx.reply(`🔍 نتائج البحث في الأحاديث الصحيحة (أول ${matches.length} نتائج):`, {
             parse_mode: 'HTML',
             reply_markup: Markup.inlineKeyboard(rows).reply_markup,
         });
