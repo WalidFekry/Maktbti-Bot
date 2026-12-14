@@ -7,6 +7,7 @@ import fatwaSearch from './fatwaSearch.js';
 import cardStudio from './cardStudio.js';
 import zakat from './zakat.js';
 import channelBranding from './channelBranding.js';
+import storiesSearch from './storiesSearch.js';
 
 export default [
     start,
@@ -18,4 +19,5 @@ export default [
     cardStudio,
     zakat,
     channelBranding,
+    storiesSearch,
 ];

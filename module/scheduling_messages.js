@@ -410,11 +410,13 @@ export default async function scheduling_messages(client) {
       const idx = nextRotatedIndex("story", stories.length);
       const s = stories[idx];
       if (s) {
+        const sourceLine = s.source ? `\n📖 <b>المصدر:</b> ${escapeHtml(s.source)}` : "";
         const msg =
-          `<b>📚 قصة وعبرة (${s.category})</b>\n` +
-          `<b>🏷️ ${s.title}</b>\n\n` +
-          `${s.body}\n\n` +
-          `💡 <b>العبرة المستفادة:</b>\n${s.lesson}\n\n#بوت_مكتبتي | @maktbti_bot`;
+          `<b>📚 قصة وعبرة (${escapeHtml(s.category)})</b>\n` +
+          `<b>🏷️ ${escapeHtml(s.title)}</b>\n\n` +
+          `${escapeHtml(s.body)}\n\n` +
+          `💡 <b>العبرة المستفادة:</b>\n${escapeHtml(s.lesson)}` +
+          `${sourceLine}\n\n#بوت_مكتبتي | @maktbti_bot`;
         const markup = {
           inline_keyboard: [[{ text: "📚 تصفح المزيد من القصص", callback_data: "stories_list" }]],
         };
