@@ -154,7 +154,7 @@ export default async function commandAdmin(client, config) {
   const isBotOwner = (ctx) => checkBotOwner(ctx, config);
 
   async function getUsers(type) {
-    return await get_database_telegram(type);
+    return await get_database_telegram(type, { maxAgeMs: 60 * 1000 });
   }
 
   // ✅ TEXT
@@ -169,12 +169,13 @@ export default async function commandAdmin(client, config) {
       return ctx.reply("❌ /sendtext all message");
 
     const users = await getUsers(userType);
+    await ctx.reply(`🚀 جاري بدء بث (text) إلى ${users.length} محادثة في الخلفية؛ سيصلك ملخص فور الانتهاء.`);
 
-    await safeBroadcast("text", async () =>
+    safeBroadcast("text", async () =>
       broadcastOptimized(client, users, (u, rl) =>
         sendWithRetry(client, "sendMessage", u.id, [message, { parse_mode: "HTML" }], 1, rl)
         , "text")
-    );
+    ).catch((err) => console.error("❌ Background broadcast error:", err?.message || err));
   });
 
   // ✅ MEDIA
@@ -198,8 +199,9 @@ export default async function commandAdmin(client, config) {
         "";
 
       const users = await getUsers(userType);
+      await ctx.reply(`🚀 جاري بدء بث (${type}) إلى ${users.length} محادثة في الخلفية؛ سيصلك ملخص فور الانتهاء.`);
 
-      await safeBroadcast(type, async () =>
+      safeBroadcast(type, async () =>
         broadcastOptimized(client, users, (u, rl) =>
           sendWithRetry(
             client,
@@ -210,7 +212,7 @@ export default async function commandAdmin(client, config) {
             rl
           )
           , type)
-      );
+      ).catch((err) => console.error("❌ Background broadcast error:", err?.message || err));
     });
   }
 

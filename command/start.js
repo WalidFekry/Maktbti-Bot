@@ -1,5 +1,5 @@
 import { saveChatFromCtx } from '../module/database_telegram.js';
-import get_database_telegram from '../module/get_database_telegram.js';
+import { getDatabaseStats } from '../module/get_database_telegram.js';
 import escapeHtml from '../module/escapeHtml.js';
 import createStartKeyboard from '../module/startMenu.js';
 import { updateChatRecord, getDisplayName } from '../module/userPrefs.js';
@@ -9,19 +9,15 @@ export default async function start(client, Markup) {
     client.start(async (ctx) => {
         const name_bot = ctx?.botInfo?.first_name || 'بوت مكتبتي';
         const message_id = ctx?.message?.message_id;
-        const [getUserAll, getSupergroup, getChannel] = await Promise.all([
-            get_database_telegram("all"),
-            get_database_telegram("supergroup"),
-            get_database_telegram("channel"),
-        ]);
+        const stats = await getDatabaseStats();
         const safeDisplayName = escapeHtml(getDisplayName(ctx));
         const safeBotName = escapeHtml(name_bot);
         let message = `مرحباً بك يا ${safeDisplayName} في  ${safeBotName} 👋 \n\n`
         message += 'يقدم هذا البوت العديد من الخدمات التي يحتاجها المسلم في يومه 🌸\n\n'
         message += 'إحصائيات البوت ⚡\n\n'
-        message += `عدد المحادثات : ${getUserAll.length}\n`
-        message += `عدد المجموعات : ${getSupergroup.length}\n`
-        message += `عدد القنوات : ${getChannel.length}\n\n`
+        message += `عدد المحادثات : ${stats.total}\n`
+        message += `عدد المجموعات : ${stats.supergroup}\n`
+        message += `عدد القنوات : ${stats.channel}\n\n`
         message += 'صلاحيات البوت ⚠️\n\n'
         message += '- .المجموعات: اذا كانت المجموعة عامة ومسموح فيها بالكتابة لا يحتاج البوت الى صلاحيات اما اذا كانت المجموعة مقيدة يجب ان يمتلك البوت صلاحية الكتابة\n\n'
         message += '- .القنوات: يجب ان يكون البوت مشرف ويمتلك صلاحية الكتابة\n\n'

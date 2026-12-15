@@ -1,6 +1,7 @@
 import fs from 'fs-extra';
 import path from 'path';
 import { saveChatFromCtx } from '../module/database_telegram.js';
+import get_database_telegram from '../module/get_database_telegram.js';
 import qimg, { getQuizCategories } from '../module/qimg/qimg.js';
 import escapeHtml from '../module/escapeHtml.js';
 import { DEFAULT_USER_NAME, getDisplayName } from '../module/userPrefs.js';
@@ -58,27 +59,20 @@ function recordQuizAnswer(user, isCorrect) {
     fs.writeJsonSync(dbPath, data, { spaces: '\t' });
 }
 
-function getLeaderboard(limit = 10) {
-    const dbDir = path.join(__dirname, './database');
-    if (!fs.existsSync(dbDir)) return [];
+async function getLeaderboard(limit = 10) {
+    const users = await get_database_telegram('all', { maxAgeMs: 5 * 60 * 1000 });
     const entries = [];
 
-    for (const file of fs.readdirSync(dbDir)) {
-        if (!file.endsWith('.json')) continue;
-        try {
-            const data = fs.readJsonSync(path.join(dbDir, file));
-            if (data?.quizStats?.score > 0) {
-                entries.push({
-                    id: data.id,
-                    name: data.name || (data.username ? `@${data.username}` : DEFAULT_USER_NAME),
-                    score: data.quizStats.score,
-                    streak: data.quizStats.streak || 0,
-                    bestStreak: data.quizStats.bestStreak || 0,
-                    answered: data.quizStats.answered || 0,
-                });
-            }
-        } catch {
-            // ignore corrupt files
+    for (const data of users) {
+        if (data?.quizStats?.score > 0) {
+            entries.push({
+                id: data.id,
+                name: data.name || (data.username ? `@${data.username}` : DEFAULT_USER_NAME),
+                score: data.quizStats.score,
+                streak: data.quizStats.streak || 0,
+                bestStreak: data.quizStats.bestStreak || 0,
+                answered: data.quizStats.answered || 0,
+            });
         }
     }
 
@@ -229,7 +223,7 @@ export default async (client, Markup) => {
 
     client.action('quiz_leaderboard', async (ctx) => {
         await ctx.answerCbQuery().catch(() => {});
-        const top = getLeaderboard(10);
+        const top = await getLeaderboard(10);
         const medals = ['🥇', '🥈', '🥉'];
 
         let message = '<b>🏆 لوحة المتصدرين – المسابقات الدينية</b>\n\n';

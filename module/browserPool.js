@@ -9,6 +9,7 @@ const config = fs.readJSONSync(path.join(__dirname, './config.json'));
 const MAX_CONCURRENT_PAGES = 1;
 const MAX_QUEUE_SIZE = 25;
 const IDLE_TIMEOUT_MS = 5 * 60 * 1000;
+const QUEUE_WAIT_TIMEOUT_MS = 25_000;
 
 let browserInstance = null;
 let launchPromise = null;
@@ -70,8 +71,19 @@ function acquireSlot() {
     if (waitQueue.length >= MAX_QUEUE_SIZE) {
         return Promise.reject(new Error('Puppeteer render queue is full; please try again shortly.'));
     }
-    return new Promise((resolve) => {
-        waitQueue.push(resolve);
+    return new Promise((resolve, reject) => {
+        let timer = null;
+        const entry = () => {
+            if (timer) clearTimeout(timer);
+            resolve();
+        };
+        timer = setTimeout(() => {
+            const idx = waitQueue.indexOf(entry);
+            if (idx !== -1) waitQueue.splice(idx, 1);
+            reject(new Error('Puppeteer render queue wait timed out; please try again shortly.'));
+        }, QUEUE_WAIT_TIMEOUT_MS);
+        if (typeof timer.unref === 'function') timer.unref();
+        waitQueue.push(entry);
     });
 }
 
