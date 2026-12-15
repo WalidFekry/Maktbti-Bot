@@ -453,64 +453,71 @@ export default async function scheduling_messages(client) {
       }
 
       // ⏰ تذكيرات السنن المؤقتة حسب مدينة المستخدم (الضحى • الوتر • ثلث الليل الأخير — للمشتركين اختيارياً فقط)
-      const cityOptInUsers = GetAllUsers.filter(
-        (u) => u?.prayerCity && (isSubscribed(u, "sunnah_times") || isSubscribed(u, "qiyam"))
-      );
-      if (cityOptInUsers.length > 0) {
-        const byCity = new Map();
-        for (const u of cityOptInUsers) {
-          if (!byCity.has(u.prayerCity)) byCity.set(u.prayerCity, []);
-          byCity.get(u.prayerCity).push(u);
-        }
-        const todayKey = nowDate.toISOString().slice(0, 10);
-        const nowMs = nowDate.getTime();
-        for (const [cityKey, usersInCity] of byCity.entries()) {
-          const city = getCityByKey(cityKey);
-          if (!city) continue;
-          const sched = computePrayerSchedule(city, nowDate);
-          const witrMs = sched.raw.pt.isha.getTime() + 30 * 60 * 1000;
-          const events = [
-            {
-              topic: "sunnah_times",
-              evKey: `duha_${todayKey}_${cityKey}`,
-              targetMs: sched.raw.duhaStart.getTime(),
-              msg: `☀️ <b>تذكير بصلاة الضحى (${city.name})</b>\n\nدخل وقت صلاة الأوابين الآن (حتى ${sched.duhaEnd})؛ ركعتان تجزئان عن صدقة 360 مفصلاً في جسدك 🌿\n\n#بوت_مكتبتي | @maktbti_bot`,
-              bypassQuiet: false,
-            },
-            {
-              topic: "sunnah_times",
-              evKey: `witr_${todayKey}_${cityKey}`,
-              targetMs: witrMs,
-              msg: `🌙 <b>تذكير بالوتر وأذكار النوم (${city.name})</b>\n\nلا تنم قبل أن توتر ولو بركعة واحدة وتقرأ أذكار النوم وسورة الملك 🌿\n\n#بوت_مكتبتي | @maktbti_bot`,
-              bypassQuiet: false,
-            },
-            {
-              topic: "qiyam",
-              evKey: `qiyam_${todayKey}_${cityKey}`,
-              targetMs: sched.raw.sunnah.lastThirdOfNight.getTime(),
-              msg: `🌠 <b>بداية الثلث الأخير من الليل (${city.name})</b>\n\nينزل ربنا تبارك وتعالى إلى السماء الدنيا حين يبقى ثلث الليل الآخر فيقول: «من يدعوني فأستجيب له» (متفق عليه). اغتنم لحظات السحر بالدعاء والاستغفار 🌿\n\n#بوت_مكتبتي | @maktbti_bot`,
-              bypassQuiet: true,
-            },
-          ];
+      try {
+        const cityOptInUsers = GetAllUsers.filter(
+          (u) => u?.prayerCity && (isSubscribed(u, "sunnah_times") || isSubscribed(u, "qiyam"))
+        );
+        if (cityOptInUsers.length > 0) {
+          const byCity = new Map();
+          for (const u of cityOptInUsers) {
+            if (!byCity.has(u.prayerCity)) byCity.set(u.prayerCity, []);
+            byCity.get(u.prayerCity).push(u);
+          }
+          const todayKey = nowDate.toISOString().slice(0, 10);
+          const nowMs = nowDate.getTime();
+          for (const [cityKey, usersInCity] of byCity.entries()) {
+            const city = getCityByKey(cityKey);
+            if (!city) continue;
+            const sched = computePrayerSchedule(city, nowDate);
+            const ishaMs = sched?.raw?.pt?.isha?.getTime();
+            const duhaMs = sched?.raw?.duhaStart?.getTime();
+            const qiyamMs = sched?.raw?.sunnah?.lastThirdOfTheNight?.getTime();
+            const witrMs = Number.isFinite(ishaMs) ? ishaMs + 30 * 60 * 1000 : NaN;
+            const events = [
+              {
+                topic: "sunnah_times",
+                evKey: `duha_${todayKey}_${cityKey}`,
+                targetMs: duhaMs,
+                msg: `☀️ <b>تذكير بصلاة الضحى (${city.name})</b>\n\nدخل وقت صلاة الأوابين الآن (حتى ${sched.duhaEnd})؛ ركعتان تجزئان عن صدقة 360 مفصلاً في جسدك 🌿\n\n#بوت_مكتبتي | @maktbti_bot`,
+                bypassQuiet: false,
+              },
+              {
+                topic: "sunnah_times",
+                evKey: `witr_${todayKey}_${cityKey}`,
+                targetMs: witrMs,
+                msg: `🌙 <b>تذكير بالوتر وأذكار النوم (${city.name})</b>\n\nلا تنم قبل أن توتر ولو بركعة واحدة وتقرأ أذكار النوم وسورة الملك 🌿\n\n#بوت_مكتبتي | @maktbti_bot`,
+                bypassQuiet: false,
+              },
+              {
+                topic: "qiyam",
+                evKey: `qiyam_${todayKey}_${cityKey}`,
+                targetMs: qiyamMs,
+                msg: `🌠 <b>بداية الثلث الأخير من الليل (${city.name})</b>\n\nينزل ربنا تبارك وتعالى إلى السماء الدنيا حين يبقى ثلث الليل الآخر فيقول: «من يدعوني فأستجيب له» (متفق عليه). اغتنم لحظات السحر بالدعاء والاستغفار 🌿\n\n#بوت_مكتبتي | @maktbti_bot`,
+                bypassQuiet: true,
+              },
+            ];
 
-          for (const ev of events) {
-            if (Math.abs(nowMs - ev.targetMs) < 60000 && claimSeasonKey(ev.evKey)) {
-              const targets = usersInCity.filter((u) =>
-                shouldDeliverNotification(u, ev.topic, { now: nowDate, bypassQuiet: ev.bypassQuiet })
-              );
-              if (targets.length > 0) {
-                await safeBroadcast(ev.evKey, async () => {
-                  await broadcastOptimized(
-                    client,
-                    targets,
-                    (user, rl) => sendMediaWithRetry(client, user.id, ev.msg, "sendMessage", undefined, 1, undefined, rl),
-                    ev.evKey
-                  );
-                });
+            for (const ev of events) {
+              if (Number.isFinite(ev.targetMs) && Math.abs(nowMs - ev.targetMs) < 60000 && claimSeasonKey(ev.evKey)) {
+                const targets = usersInCity.filter((u) =>
+                  shouldDeliverNotification(u, ev.topic, { now: nowDate, bypassQuiet: ev.bypassQuiet })
+                );
+                if (targets.length > 0) {
+                  await safeBroadcast(ev.evKey, async () => {
+                    await broadcastOptimized(
+                      client,
+                      targets,
+                      (user, rl) => sendMediaWithRetry(client, user.id, ev.msg, "sendMessage", undefined, 1, undefined, rl),
+                      ev.evKey
+                    );
+                  });
+                }
               }
             }
           }
         }
+      } catch (cityErr) {
+        console.error("❌ City SunnahTimes tick error:", cityErr?.message || cityErr);
       }
 
       if (!hasFixedEvent) return;
