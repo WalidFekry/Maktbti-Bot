@@ -3,6 +3,7 @@ import path from 'path';
 import { saveChatFromCtx } from '../module/database_telegram.js';
 import { readChatRecord, updateChatRecord } from '../module/userPrefs.js';
 import { getTodayStr, computeNextStreak, buildProgressBar } from '../module/uiHelpers.js';
+import { buildShareLinks, buildSocialShareRows } from './share.js';
 
 const tafseer = fs.readJsonSync(path.join(path.resolve(), './files/json/tafseerMouaser.json'));
 
@@ -46,7 +47,10 @@ function renderKhatmaView(khatma, Markup) {
             Markup.button.callback('🤝 الختمات الجماعية للعائلة', 'group_khatma'),
             Markup.button.callback('♻️ ختمة جديدة', 'khatma_reset'),
         ],
-        [Markup.button.callback('الرجوع للقائمة الرئيسية 🏠', 'start')],
+        [
+            Markup.button.callback('📤 شارك البوت (صدقة جارية)', 'share'),
+            Markup.button.callback('القائمة الرئيسية 🏠', 'start'),
+        ],
     ]);
 
     return { message, keyboard };
@@ -109,6 +113,25 @@ export default async function khatmaButton(client, Markup) {
             )
             .catch(() => {});
         await showKhatma(ctx, true);
+
+        if (finishedKhatma) {
+            const shareLinks = buildShareLinks(
+                ctx,
+                '🎉 بفضل الله أتممت ختمة القرآن الكريم عبر بوت مكتبتي! ابدأ ختمتك الآن ولك الأجر 🌿'
+            );
+            const congratsKeyboard = Markup.inlineKeyboard([
+                ...buildSocialShareRows(Markup, shareLinks),
+                [Markup.button.callback('🏅 أوسمتي وإنجازاتي', 'my_achievements')],
+            ]);
+            await ctx
+                .reply(
+                    '🎉 <b>مبارك لك إتمام ختمة القرآن الكريم!</b>\n\n' +
+                        'تقبّل الله منك وجعله شفيعاً لك يوم القيامة 🤍\n' +
+                        'شارك البوت الآن مع أهلك وأصدقائك ليكون لك مثل أجر كل من يبدأ ختمته بسببك:',
+                    { parse_mode: 'HTML', reply_markup: congratsKeyboard.reply_markup }
+                )
+                .catch(() => {});
+        }
     });
 
     client.action('khatma_reset', async (ctx) => {

@@ -38,9 +38,11 @@ function renderCompleted(setId, Markup) {
     const set = ROUTINE_SETS[setId];
     const message =
         `✅ <b>أحسنت! أتممت ${set.label} بالكامل</b>\n\n` +
-        `تقبّل الله منك وحفظك بحفظه وجعلها في ميزان حسناتك 🌿`;
+        `تقبّل الله منك وحفظك بحفظه وجعلها في ميزان حسناتك 🌿\n` +
+        `💡 <i>دلَّ غيرك على الخير ليُكتب لك مثل أجره كلما قرأ أذكاره!</i>`;
 
     const keyboard = Markup.inlineKeyboard([
+        [Markup.button.callback('📤 شارك الأجر مع أحبّائك (صدقة جارية)', 'share')],
         [Markup.button.callback('🔄 إعادة الأذكار', `adhkar_set_${setId}`)],
         [Markup.button.callback('🔙 اختيار نوع الأذكار', 'adhkar_routine')],
         [Markup.button.callback('الرجوع للقائمة الرئيسية 🏠', 'start')],

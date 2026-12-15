@@ -1,9 +1,16 @@
 import { saveChatFromCtx } from '../module/database_telegram.js';
 import { readChatRecord } from '../module/userPrefs.js';
 
-export async function sendShareMessage(ctx, client, Markup) {
-    await saveChatFromCtx(ctx, client);
+export const DEFAULT_SHARE_TEXT =
+    '🌿 أنصحك بتجربة بوت مكتبتي | Maktbti\n' +
+    'رفيق المسلم اليومي: قرآن وتفسير وختمة، 1000 حديث صحيح، 300 قصة موثقة، أذكار بالعدّاد، مواقيت الصلاة والضحى، صيام تطوعي ذكي، وبطاقات دعوية 🕌';
 
+/**
+ * Builds the user's personal referral URL and direct share links for Telegram, WhatsApp, and Facebook.
+ * @param {object} ctx - Telegraf context
+ * @param {string} [customText] - Optional custom share text
+ */
+export function buildShareLinks(ctx, customText = DEFAULT_SHARE_TEXT) {
     const botUser = ctx?.botInfo?.username || 'maktbti_bot';
     const userId = ctx?.from?.id;
     const isPrivate = ctx?.chat?.type === 'private' && userId && /^\d+$/.test(String(userId));
@@ -11,35 +18,73 @@ export async function sendShareMessage(ctx, client, Markup) {
         ? `https://t.me/${botUser}?start=ref_${userId}`
         : `https://t.me/${botUser}`;
 
-    const record = isPrivate ? readChatRecord(userId) : null;
+    const fullTextWithUrl = `${customText}\n\n${shareUrl}`;
+
+    return {
+        botUser,
+        userId,
+        isPrivate,
+        shareUrl,
+        tgShareLink: `https://t.me/share/url?url=${encodeURIComponent(shareUrl)}&text=${encodeURIComponent(customText)}`,
+        waShareLink: `https://wa.me/?text=${encodeURIComponent(fullTextWithUrl)}`,
+        fbShareLink: `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(shareUrl)}&quote=${encodeURIComponent(customText)}`,
+    };
+}
+
+/**
+ * Builds inline keyboard rows for quick sharing on Telegram, WhatsApp, and Facebook.
+ */
+export function buildSocialShareRows(Markup, { tgShareLink, waShareLink, fbShareLink }) {
+    return [
+        [Markup.button.url('📤 مشاركة في تيليجرام', tgShareLink)],
+        [
+            Markup.button.url('💬 مشاركة في واتساب', waShareLink),
+            Markup.button.url('📘 مشاركة في فيسبوك', fbShareLink),
+        ],
+    ];
+}
+
+function getReferralStatusLine(referrals) {
+    if (referrals >= 20) {
+        return `👑 عدد من انضموا عبر رابطك: <b>${referrals}</b> — مفتوح وسام <b>«نورٌ يمشي»</b>، جزاك الله خيراً!`;
+    }
+    if (referrals >= 5) {
+        return `🌟 عدد من انضموا عبر رابطك: <b>${referrals}</b> — مفتوح وسام <b>«سفير الخير»</b> <i>(الهدف القادم: 20 لوسام «نورٌ يمشي» 👑)</i>`;
+    }
+    if (referrals >= 1) {
+        return `🤝 عدد من انضموا عبر رابطك: <b>${referrals}</b> — مفتوح وسام <b>«دالّ على الخير»</b> <i>(الهدف القادم: 5 لوسام «سفير الخير» 🌟)</i>`;
+    }
+    return `🌱 عدد من انضموا عبر رابطك: <b>0</b> <i>(ادعُ أول صديق لفتح وسام «دالّ على الخير» 🤝)</i>`;
+}
+
+export async function sendShareMessage(ctx, client, Markup) {
+    await saveChatFromCtx(ctx, client);
+
+    const links = buildShareLinks(ctx);
+    const record = links.isPrivate ? readChatRecord(links.userId) : null;
     const referrals = record?.referrals || 0;
-
-    const shareText =
-        '🌿 أنصحك بتجربة بوت مكتبتي | Maktbti\n' +
-        'رفيق المسلم اليومي: قرآن وتفسير وختمة، 1000 حديث صحيح، 300 قصة موثقة، أذكار بالعدّاد، مواقيت الصلاة والضحى، صيام تطوعي ذكي، وبطاقات دعوية 🕌';
-
-    const tgShareLink = `https://t.me/share/url?url=${encodeURIComponent(shareUrl)}&text=${encodeURIComponent(shareText)}`;
 
     let message =
         `<b>🔃 مشاركة بوت مكتبتي | Maktbti 🌿</b>\n\n` +
         `قال النبي ﷺ: «مَنْ دَلَّ عَلَى خَيْرٍ فَلَهُ مِثْلُ أَجْرِ فَاعِلِهِ» (رواه مسلم).\n\n` +
-        `انشر البوت بين أهلك وأصدقائك ومجموعاتك ليكون صدقة جارية لك في كل آية وذكر وحديث يُقرأ بسببه 🤍\n\n` +
-        `🔗 <b>رابط البوت الخاص بك:</b>\n${shareUrl}\n`;
+        `انشر البوت بين أهلك وأصدقائك على تيليجرام وواتساب وفيسبوك ليكون صدقة جارية لك في كل آية وذكر وحديث يُقرأ بسببه 🤍\n\n` +
+        `🔗 <b>رابط البوت الخاص بك:</b>\n${links.shareUrl}\n`;
 
-    if (isPrivate) {
-        message += `\n🤝 عدد من انضموا عبر رابطك: <b>${referrals}</b> <i>(يفتح لك وسام «دالّ على الخير»)</i>`;
+    if (links.isPrivate) {
+        message += `\n${getReferralStatusLine(referrals)}`;
     }
 
     const keyboard = Markup.inlineKeyboard([
-        [Markup.button.url('📤 مشاركة فورية في تيليجرام', tgShareLink)],
+        ...buildSocialShareRows(Markup, links),
         [
             Markup.button.switchToChat('⚡ مشاركة آية أو حديث في محادثة', ''),
             Markup.button.callback('💝 إهداء ذكر / صدقة جارية', 'sadaqah_card'),
         ],
         [
+            Markup.button.callback('🏅 أوسمتي وإنجازاتي', 'my_achievements'),
             Markup.button.callback('عن البوت ℹ️', 'info'),
-            Markup.button.callback('الرجوع للقائمة الرئيسية 🏠', 'start'),
         ],
+        [Markup.button.callback('الرجوع للقائمة الرئيسية 🏠', 'start')],
     ]);
 
     await ctx.reply(message, {

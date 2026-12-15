@@ -70,9 +70,23 @@ export default new Scenes.WizardScene(
             `🔗 <b>رابط المشاركة التفاعلي (ليدعو له كل من يفتحه):</b>\n${shareLink}\n\n` +
             `#بوت_مكتبتي | @${botUser}`;
 
+        const shareText = isDeceased
+            ? `🕊️ صدقة جارية ودعاء لـ ${entry.targetName} — ادخل وادعُ له ولك الأجر 🌿`
+            : `💝 إهداء ذكر ودعاء طيب إلى ${entry.targetName} عبر بوت مكتبتي 🌿`;
+        const tgSadaqahLink = `https://t.me/share/url?url=${encodeURIComponent(shareLink)}&text=${encodeURIComponent(shareText)}`;
+        const waSadaqahLink = `https://wa.me/?text=${encodeURIComponent(`${shareText}\n\n${shareLink}`)}`;
+        const fbSadaqahLink = `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(shareLink)}&quote=${encodeURIComponent(shareText)}`;
+
         const doneKeyboard = Markup.inlineKeyboard([
-            [Markup.button.callback('🔄 إنشاء بطاقة أخرى', 'sadaqah_card')],
-            [Markup.button.callback('القائمة الرئيسية 🏠', 'start')],
+            [Markup.button.url('📤 مشاركة في تيليجرام', tgSadaqahLink)],
+            [
+                Markup.button.url('💬 مشاركة في واتساب', waSadaqahLink),
+                Markup.button.url('📘 مشاركة في فيسبوك', fbSadaqahLink),
+            ],
+            [
+                Markup.button.callback('🔄 إنشاء بطاقة أخرى', 'sadaqah_card'),
+                Markup.button.callback('القائمة الرئيسية 🏠', 'start'),
+            ],
         ]);
 
         if (checkCardRateLimit(ctx?.from?.id)) {

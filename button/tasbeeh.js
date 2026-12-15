@@ -69,7 +69,10 @@ function renderTasbeeh(state, Markup) {
             Markup.button.callback(`🎯 الهدف (${goal})`, 'tasbeeh_goal_cycle'),
             Markup.button.callback('♻️ تصفير', 'tasbeeh_reset'),
         ],
-        [Markup.button.callback('الرجوع للقائمة الرئيسية 🏠', 'start')],
+        [
+            Markup.button.callback('📤 شارك الأجر', 'share'),
+            Markup.button.callback('القائمة الرئيسية 🏠', 'start'),
+        ],
     ]);
 
     return { message, keyboard };

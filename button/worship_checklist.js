@@ -55,7 +55,10 @@ function renderWorshipHub(Markup) {
             Markup.button.callback('🤝 صلة الرحم والصدقة الخفية', 'kinship_deed'),
             Markup.button.callback('📊 حصاد الأسبوع الإيماني', 'weekly_digest'),
         ],
-        [Markup.button.callback('الرجوع للقائمة الرئيسية 🏠', 'start')],
+        [
+            Markup.button.callback('📤 شارك البوت (صدقة جارية)', 'share'),
+            Markup.button.callback('القائمة الرئيسية 🏠', 'start'),
+        ],
     ]);
 
     return { message, keyboard };
@@ -88,6 +91,9 @@ function renderChecklistView(record, Markup) {
         rows.push(pair);
     }
 
+    if (completedCount === total) {
+        rows.push([Markup.button.callback('🎉 أتممت عبادات اليوم! شارك الأجر مع أحبّائك 📤', 'share')]);
+    }
     rows.push([
         Markup.button.callback('🕌 السنن الرواتب الـ 12', 'sunnah_rawatib'),
         Markup.button.callback('📊 حصاد الأسبوع', 'weekly_digest'),

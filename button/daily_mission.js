@@ -4,6 +4,7 @@ import { saveChatFromCtx } from '../module/database_telegram.js';
 import { readChatRecord, updateChatRecord, getEffectiveFooterName } from '../module/userPrefs.js';
 import { checkCardRateLimit, generateAyahCard } from '../module/cardStudio.js';
 import { getTodayStr, computeNextStreak, safeEditOrReply } from '../module/uiHelpers.js';
+import { buildShareLinks, buildSocialShareRows } from './share.js';
 
 const missions = fs.readJsonSync(path.join(path.resolve(), './files/json/daily_missions.json'));
 
@@ -36,6 +37,8 @@ export function computeUserBadges(record = {}) {
     if (fastingCount >= 3) badges.push(`🌙 صائم متطوع (${fastingCount} أيام)`);
     if (memorized >= 3) badges.push(`🧠 حافظ للقرآن (${memorized} مقاطع)`);
     if (referrals >= 1) badges.push(`🤝 دالّ على الخير (${referrals} دعوة)`);
+    if (referrals >= 5) badges.push(`🌟 سفير الخير (${referrals} دعوات)`);
+    if (referrals >= 20) badges.push(`👑 نورٌ يمشي (${referrals} دعوة)`);
 
     return badges;
 }
@@ -100,8 +103,9 @@ export default async function dailyMissionButton(client, Markup) {
             ],
             [
                 MarkupArg.button.callback('🎨 بطاقة إنجازي', 'weekly_achievement_card'),
-                MarkupArg.button.callback('الرجوع للقائمة الرئيسية 🏠', 'start'),
+                MarkupArg.button.callback('📤 شارك البوت (أجر مضاعف)', 'share'),
             ],
+            [MarkupArg.button.callback('الرجوع للقائمة الرئيسية 🏠', 'start')],
         ]);
 
         return { message, keyboard };
@@ -152,6 +156,7 @@ export default async function dailyMissionButton(client, Markup) {
                 Markup.button.callback('🎨 تصميم بطاقة إنجازي', 'weekly_achievement_card'),
                 Markup.button.callback('✅ دفتر العبادات', 'worship_checklist'),
             ],
+            [Markup.button.callback('📤 شارك البوت وشجّع غيرك على الخير', 'share')],
             [Markup.button.callback('الرجوع للقائمة الرئيسية 🏠', 'start')],
         ]);
         await safeEditOrReply(ctx, message, keyboard);
@@ -183,7 +188,10 @@ export default async function dailyMissionButton(client, Markup) {
                 Markup.button.callback('🎨 بطاقة إنجازي', 'weekly_achievement_card'),
                 Markup.button.callback('📊 حصاد الأسبوع', 'weekly_digest'),
             ],
-            [Markup.button.callback('🎯 المهمة الإيمانية اليومية', 'daily_mission')],
+            [
+                Markup.button.callback('🎯 المهمة اليومية', 'daily_mission'),
+                Markup.button.callback('📤 ادعُ أصدقاءك (وسام)', 'share'),
+            ],
             [Markup.button.callback('الرجوع للقائمة الرئيسية 🏠', 'start')],
         ]);
 
@@ -211,9 +219,20 @@ export default async function dailyMissionButton(client, Markup) {
         });
 
         if (result?.success && result?.buffer) {
+            const shareLinks = buildShareLinks(
+                ctx,
+                `🏅 شاركت حصاد إنجازي في بوت مكتبتي! جرّبه الآن واجعله رفيقك الإيماني اليومي 🌿`
+            );
+            const cardKeyboard = Markup.inlineKeyboard([
+                ...buildSocialShareRows(Markup, shareLinks),
+                [Markup.button.callback('🏅 أوسمتي وإنجازاتي', 'my_achievements')],
+            ]);
             await ctx.replyWithPhoto(
                 { source: result.buffer, filename: 'my_achievement.jpeg' },
-                { caption: '🏅 بطاقة إنجازي في بوت مكتبتي • شاركها لتشجيع غيرك على الخير 🌿\n@maktbti_bot' }
+                {
+                    caption: '🏅 بطاقة إنجازي في بوت مكتبتي • شارك البوت لتشجيع غيرك على الخير ولك مثل أجره 🌿\n@maktbti_bot',
+                    reply_markup: cardKeyboard.reply_markup,
+                }
             );
         } else {
             await ctx.reply('⚠️ تعذر إنشاء البطاقة حالياً.');
