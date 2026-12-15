@@ -1,7 +1,7 @@
 // commandAdmin.js
 import error_handling from "./module/error_handling.js";
 import get_database_telegram from "./module/get_database_telegram.js";
-import { sleep, createBroadcastQueue } from "./module/broadcastUtils.js";
+import { sleep, createBroadcastQueue, isDeadChatError } from "./module/broadcastUtils.js";
 import { isBotOwner as checkBotOwner, DEFAULT_ADMIN_ID } from "./module/auth.js";
 import { removeDeadChat } from "./module/database_telegram.js";
 import { getGlobalHijriOffset, setGlobalHijriOffset } from "./module/schedulerState.js";
@@ -34,18 +34,7 @@ async function sendWithRetry(client, method, chatId, payload, attempt = 1, rateL
       return sendWithRetry(client, method, chatId, payload, attempt + 1, rateLimitState);
     }
 
-    if (
-      desc.includes("blocked") ||
-      desc.includes("deactivated") ||
-      desc.includes("chat not found") ||
-      desc.includes("bot was kicked") ||
-      desc.includes("need administrator rights") ||
-      desc.includes("not enough rights") ||
-      desc.includes("have no rights to send") ||
-      desc.includes("CHAT_WRITE_FORBIDDEN") ||
-      desc.includes("bot is not a member") ||
-      desc.includes("channel direct messages topic")
-    ) {
+    if (isDeadChatError(desc)) {
       removeDeadChat(chatId);
       return "skipped";
     }

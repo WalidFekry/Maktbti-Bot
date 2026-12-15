@@ -6,7 +6,7 @@ import tafseerMouaser from "./tafseerMouaser/index.js";
 import Hijri from "./Hijri/index.js";
 import error_handling from "./error_handling.js";
 import axios from "axios";
-import { sleep, createBroadcastQueue } from "./broadcastUtils.js";
+import { sleep, createBroadcastQueue, isDeadChatError } from "./broadcastUtils.js";
 import { isSubscribed, shouldDeliverNotification } from "../button/notification_settings.js";
 import { removeDeadChat } from "./database_telegram.js";
 import escapeHtml from "./escapeHtml.js";
@@ -29,23 +29,6 @@ const MAX_MEDIA_CACHE_ENTRIES = 2000;
 // إعدادات البث المتوازن (أقل من حد تليجرام 30 رسالة/ثانية بهامش أمان)
 const WAVE_SIZE = 25;
 const WAVE_INTERVAL_MS = 1050;
-
-const DEAD_CHAT_ERRORS = [
-  "bot was blocked",
-  "user is deactivated",
-  "chat not found",
-  "bot was kicked",
-  "need administrator rights",
-  "not enough rights",
-  "have no rights to send",
-  "CHAT_WRITE_FORBIDDEN",
-  "bot is not a member",
-  "channel direct messages topic",
-];
-
-function isDeadChatError(desc = "") {
-  return DEAD_CHAT_ERRORS.some((pattern) => desc.includes(pattern));
-}
 
 // ✅ كاش file_id للميديا (الصوت/الصور/الفيديو) لتفادي إعادة الرفع
 let mediaCacheMem = null;
