@@ -115,15 +115,18 @@ async function sendQuizQuestion(ctx, client, Markup, categoryIndex = null) {
         await ctx.reply(message, { parse_mode: 'HTML', reply_markup: button.reply_markup });
     } else {
         try {
+            const isChannel = ctx?.chat?.type === 'channel';
             const sent = await ctx.replyWithPoll(question, optionsTrimmed, {
-                is_anonymous: false,
+                is_anonymous: isChannel,
                 allows_multiple_answers: false,
                 correct_option_id: correctAnswerIndex,
                 type: 'quiz',
-                explanation: `الإجابة الصحيحه هي ✔️ : \n${Qimg.correctAnswer.answer}`,
+                explanation: `الإجابة الصحيحه هي ✔️ : \n${Qimg.correctAnswer.answer}`.slice(0, 200),
                 reply_markup: button.reply_markup,
             });
-            trackPoll(sent?.poll?.id, correctAnswerIndex);
+            if (!isChannel) {
+                trackPoll(sent?.poll?.id, correctAnswerIndex);
+            }
         } catch (err) {
             console.error('❌ Error sending poll:', err.message);
             await ctx.reply('⚠️ حصل خطأ أثناء إرسال السؤال، ممكن يكون أحد الخيارات طويل جدًا.', {

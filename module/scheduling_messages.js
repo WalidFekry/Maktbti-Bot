@@ -217,21 +217,26 @@ async function sendMediaWithRetry(
   }
 }
 
-async function sendPollWithRetry(client, user, quizData, markup, attempt = 1, rateLimitState = null) {
+async function sendPollWithRetry(client, user, quizData, markup, attempt = 1, rateLimitState = null, forceAnonymous = false) {
   try {
+    const isAnonymous = forceAnonymous || user.type === "channel";
     const sent = await client.telegram.sendPoll(user.id, quizData.Qimg.question, quizData.options, {
-      is_anonymous: user.type === "channel",
+      is_anonymous: isAnonymous,
       allows_multiple_answers: false,
       correct_option_id: quizData.correctOptionId,
       type: "quiz",
       explanation: `الإجابة الصحيحة ✔️: ${quizData.Qimg.correctAnswer.answer}`.slice(0, 200),
       reply_markup: markup,
     });
-    if (sent?.poll?.id) registerExternalQuizPoll(sent.poll.id, quizData.correctOptionId);
+    if (!isAnonymous && sent?.poll?.id) registerExternalQuizPoll(sent.poll.id, quizData.correctOptionId);
     return "sent";
   } catch (err) {
     const desc = err?.response?.description || "";
     const code = err?.response?.error_code;
+
+    if (desc.includes("non-anonymous polls can't be sent to channel chats") && !forceAnonymous) {
+      return sendPollWithRetry(client, user, quizData, markup, attempt, rateLimitState, true);
+    }
 
     if ((code === 429 || desc.includes("Too Many Requests")) && attempt < 5) {
       const retryAfterSec = err.response?.parameters?.retry_after || 5;
@@ -240,12 +245,12 @@ async function sendPollWithRetry(client, user, quizData, markup, attempt = 1, ra
         rateLimitState.pauseUntil = Math.max(rateLimitState.pauseUntil, Date.now() + waitMs);
       }
       await sleep(waitMs);
-      return sendPollWithRetry(client, user, quizData, markup, attempt + 1, rateLimitState);
+      return sendPollWithRetry(client, user, quizData, markup, attempt + 1, rateLimitState, forceAnonymous);
     }
 
     if ((code === 504 || desc.includes("Timeout")) && attempt < 5) {
       await sleep(3000);
-      return sendPollWithRetry(client, user, quizData, markup, attempt + 1, rateLimitState);
+      return sendPollWithRetry(client, user, quizData, markup, attempt + 1, rateLimitState, forceAnonymous);
     }
 
     if (isDeadChatError(desc)) {
