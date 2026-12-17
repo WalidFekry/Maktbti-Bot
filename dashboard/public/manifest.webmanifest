@@ -1,0 +1,50 @@
+{
+  "name": "لوحة تحكم بوت مكتبتي | Maktbti",
+  "short_name": "مكتبتي",
+  "description": "لوحة التحكم الشاملة لإدارة بوت مكتبتي الإسلامي — الإحصائيات، البث، الجدولة، المستخدمين، والنسخ الاحتياطي.",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#090f18",
+  "theme_color": "#059669",
+  "icons": [
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "الرئيسية والإحصائيات",
+      "short_name": "الرئيسية",
+      "url": "/#overview"
+    },
+    {
+      "name": "استوديو البث",
+      "short_name": "البث",
+      "url": "/#broadcast"
+    },
+    {
+      "name": "إعدادات البوت",
+      "short_name": "الإعدادات",
+      "url": "/#settings"
+    }
+  ]
+}

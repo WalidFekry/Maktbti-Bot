@@ -2,169 +2,346 @@
 <html lang="ar" dir="rtl" data-theme="dark">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="theme-color" content="#090f18" media="(prefers-color-scheme: dark)" />
+<meta name="theme-color" content="#f1f5f9" media="(prefers-color-scheme: light)" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="مكتبتي" />
 <title>لوحة تحكم بوت مكتبتي | Maktbti Dashboard</title>
+<link rel="manifest" href="/manifest.webmanifest" />
+<link rel="icon" type="image/svg+xml" href="/icon.svg" />
+<link rel="apple-touch-icon" href="/apple-touch-icon.png" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
-<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
 <style>
   :root {
-    --bg: #0b1412;
-    --surface: #12211e;
-    --surface-2: #192d29;
-    --border: rgba(212, 175, 55, 0.18);
-    --text: #edf5f2;
-    --muted: #93b0a7;
+    --bg: #090f18;
+    --bg-accent: radial-gradient(circle at 18% 0%, rgba(16,185,129,0.14), transparent 46%), radial-gradient(circle at 86% 10%, rgba(234,179,8,0.08), transparent 42%);
+    --surface: #101926;
+    --surface-2: #172234;
+    --surface-hover: #1e2c42;
+    --border: rgba(148, 163, 184, 0.16);
+    --border-strong: rgba(16, 185, 129, 0.34);
+    --text: #f8fafc;
+    --muted: #94a3b8;
     --primary: #10b981;
     --primary-hover: #059669;
-    --gold: #d4af37;
+    --primary-soft: rgba(16, 185, 129, 0.14);
+    --gold: #eab308;
     --danger: #ef4444;
     --warn: #f59e0b;
-    --radius: 14px;
+    --shadow-sm: 0 2px 10px rgba(0, 0, 0, 0.22);
+    --shadow-lg: 0 20px 50px rgba(0, 0, 0, 0.45);
+    --radius: 16px;
+    --radius-sm: 11px;
+    --sidebar-w: 264px;
+    --bottom-bar-h: 66px;
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+    --safe-left: env(safe-area-inset-left, 0px);
+    --safe-right: env(safe-area-inset-right, 0px);
   }
   [data-theme="light"] {
-    --bg: #f3f7f5;
+    --bg: #f1f5f9;
+    --bg-accent: radial-gradient(circle at 18% 0%, rgba(5,150,105,0.08), transparent 46%), radial-gradient(circle at 86% 10%, rgba(180,83,9,0.05), transparent 42%);
     --surface: #ffffff;
-    --surface-2: #eaf2ef;
-    --border: rgba(16, 185, 129, 0.22);
-    --text: #10231e;
-    --muted: #527068;
+    --surface-2: #f8fafc;
+    --surface-hover: #eef2f6;
+    --border: rgba(15, 23, 42, 0.11);
+    --border-strong: rgba(5, 150, 105, 0.32);
+    --text: #0f172a;
+    --muted: #475569;
     --primary: #059669;
     --primary-hover: #047857;
-    --gold: #b0891f;
+    --primary-soft: rgba(5, 150, 105, 0.11);
+    --gold: #b45309;
+    --danger: #dc2626;
+    --warn: #d97706;
+    --shadow-sm: 0 2px 10px rgba(15, 23, 42, 0.06);
+    --shadow-lg: 0 20px 44px rgba(15, 23, 42, 0.12);
   }
-  * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Cairo', system-ui, sans-serif; }
-  body { background: var(--bg); color: var(--text); min-height: 100vh; }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html { scroll-behavior: smooth; color-scheme: dark; }
+  html[data-theme="light"] { color-scheme: light; }
+  body {
+    font-family: 'Cairo', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    background: var(--bg);
+    background-image: var(--bg-accent);
+    background-attachment: fixed;
+    color: var(--text);
+    min-height: 100dvh;
+    overflow-x: hidden;
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+  }
   button, input, select, textarea { font-family: inherit; color: inherit; }
+  button, a, select { cursor: pointer; }
+  button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+  }
   .hidden { display: none !important; }
+  .ico { width: 18px; height: 18px; flex-shrink: 0; stroke: currentColor; fill: none; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+  .ico-sm { width: 15px; height: 15px; }
 
   /* Login Screen */
   #loginView {
-    min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 20px;
-    background: radial-gradient(circle at top, rgba(16,185,129,0.18), transparent 60%);
+    min-height: 100dvh; display: flex; align-items: center; justify-content: center;
+    padding: calc(20px + var(--safe-top)) 18px calc(20px + var(--safe-bottom));
   }
   .login-card {
     width: 100%; max-width: 420px; background: var(--surface); border: 1px solid var(--border);
-    border-radius: 20px; padding: 32px; text-align: center; box-shadow: 0 20px 50px rgba(0,0,0,0.35);
+    border-radius: 24px; padding: 32px 26px; text-align: center; box-shadow: var(--shadow-lg);
   }
-  .login-logo { font-size: 46px; margin-bottom: 10px; }
-  .login-card h1 { font-size: 22px; margin-bottom: 6px; color: var(--gold); }
+  .login-logo-wrap {
+    width: 68px; height: 68px; margin: 0 auto 14px; border-radius: 20px; overflow: hidden;
+    background: var(--primary-soft); border: 1px solid var(--border-strong);
+    display: flex; align-items: center; justify-content: center;
+  }
+  .login-logo-wrap img { width: 100%; height: 100%; object-fit: cover; }
+  .login-card h1 { font-size: 22px; font-weight: 800; margin-bottom: 6px; color: var(--text); }
   .login-card p { font-size: 14px; color: var(--muted); margin-bottom: 22px; line-height: 1.7; }
 
-  /* Layout */
-  #appView { display: grid; grid-template-columns: 245px 1fr; min-height: 100vh; }
+  /* App Shell Layout */
+  #appView { display: grid; grid-template-columns: var(--sidebar-w) minmax(0, 1fr); min-height: 100dvh; }
   .sidebar {
-    background: var(--surface); border-left: 1px solid var(--border); padding: 20px 14px;
-    display: flex; flex-direction: column; gap: 6px; position: sticky; top: 0; height: 100vh;
+    background: var(--surface); border-left: 1px solid var(--border);
+    padding: calc(18px + var(--safe-top)) 14px calc(18px + var(--safe-bottom));
+    display: flex; flex-direction: column; gap: 5px;
+    position: sticky; top: 0; height: 100dvh; overflow-y: auto; z-index: 40;
   }
   .brand {
-    display: flex; align-items: center; gap: 10px; padding: 8px 10px 18px;
+    display: flex; align-items: center; gap: 12px; padding: 6px 8px 16px;
     border-bottom: 1px solid var(--border); margin-bottom: 10px;
   }
-  .brand-title { font-weight: 800; font-size: 18px; color: var(--gold); }
-  .brand-sub { font-size: 11px; color: var(--muted); }
+  .brand-avatar {
+    width: 40px; height: 40px; border-radius: 12px; overflow: hidden; flex-shrink: 0;
+    border: 1px solid var(--border-strong); background: var(--primary-soft);
+  }
+  .brand-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .brand-title { font-weight: 800; font-size: 16px; color: var(--text); line-height: 1.2; }
+  .brand-sub { font-size: 11px; color: var(--primary); font-weight: 600; direction: ltr; text-align: right; }
+
+  .nav-group-label {
+    font-size: 11px; font-weight: 700; color: var(--muted); padding: 10px 12px 4px; opacity: 0.8;
+  }
   .nav-btn {
-    display: flex; align-items: center; gap: 10px; width: 100%; padding: 11px 14px;
-    border: none; border-radius: 12px; background: transparent; cursor: pointer;
-    font-size: 14px; font-weight: 600; color: var(--muted); text-align: right; transition: 0.15s;
+    display: flex; align-items: center; gap: 11px; width: 100%; min-height: 44px; padding: 10px 13px;
+    border: 1px solid transparent; border-radius: 12px; background: transparent;
+    font-size: 13.5px; font-weight: 600; color: var(--muted); text-align: right;
+    transition: background 0.18s ease, color 0.18s ease, border-color 0.18s ease;
   }
   .nav-btn:hover { background: var(--surface-2); color: var(--text); }
-  .nav-btn.active { background: rgba(16,185,129,0.16); color: var(--primary); border: 1px solid rgba(16,185,129,0.3); }
-  .sidebar-footer { margin-top: auto; display: flex; flex-direction: column; gap: 8px; padding-top: 12px; border-top: 1px solid var(--border); }
-
-  .main { padding: 24px 28px; max-width: 1400px; width: 100%; margin: 0 auto; }
-  .topbar {
-    display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap;
-    gap: 12px; margin-bottom: 22px;
+  .nav-btn.active {
+    background: var(--primary-soft); color: var(--primary); border-color: var(--border-strong); font-weight: 700;
   }
-  .topbar h2 { font-size: 22px; font-weight: 800; }
+  .sidebar-footer {
+    margin-top: auto; display: flex; flex-direction: column; gap: 8px;
+    padding-top: 14px; border-top: 1px solid var(--border);
+  }
+
+  /* Main & Sticky Topbar */
+  .main {
+    padding: 0 26px 32px; max-width: 1440px; width: 100%; margin: 0 auto; min-width: 0;
+  }
+  .topbar {
+    position: sticky; top: 0; z-index: 30;
+    display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px;
+    padding: calc(14px + var(--safe-top)) 0 14px; margin-bottom: 18px;
+    background: color-mix(in srgb, var(--bg) 86%, transparent);
+    backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    border-bottom: 1px solid var(--border);
+  }
+  .topbar-start { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .topbar h2 { font-size: 20px; font-weight: 800; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mobile-menu-btn {
+    display: none; width: 42px; height: 42px; border-radius: 12px; border: 1px solid var(--border);
+    background: var(--surface); color: var(--text); align-items: center; justify-content: center; flex-shrink: 0;
+  }
+  .topbar-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
   .pill {
     display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px;
-    background: var(--surface); border: 1px solid var(--border); border-radius: 999px; font-size: 12px; color: var(--muted);
+    background: var(--surface); border: 1px solid var(--border); border-radius: 999px;
+    font-size: 12px; font-weight: 600; color: var(--muted); white-space: nowrap;
+    font-variant-numeric: tabular-nums;
   }
-  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--primary); display: inline-block; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--primary); display: inline-block; box-shadow: 0 0 8px var(--primary); }
+
+  /* PWA Install Banner */
+  .pwa-banner {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    background: linear-gradient(135deg, rgba(16,185,129,0.16), rgba(234,179,8,0.10));
+    border: 1px solid var(--border-strong); border-radius: var(--radius);
+    padding: 12px 16px; margin-bottom: 16px;
+  }
+  .pwa-banner-text { font-size: 13px; font-weight: 600; color: var(--text); }
+  .pwa-banner-text small { display: block; color: var(--muted); font-weight: 500; font-size: 12px; }
 
   /* Cards & Grids */
-  .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; margin-bottom: 18px; }
-  .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; margin-bottom: 18px; }
+  .grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-bottom: 16px; }
+  .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-bottom: 16px; }
   .card {
-    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px;
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 18px; box-shadow: var(--shadow-sm); min-width: 0;
+    transition: border-color 0.18s ease, transform 0.18s ease;
   }
-  .card h3 { font-size: 15px; margin-bottom: 12px; color: var(--gold); display: flex; align-items: center; justify-content: space-between; }
-  .kpi-label { font-size: 12px; color: var(--muted); margin-bottom: 6px; }
-  .kpi-val { font-size: 26px; font-weight: 800; }
-  .kpi-sub { font-size: 12px; color: var(--primary); margin-top: 4px; }
+  .card:hover { border-color: color-mix(in srgb, var(--primary) 30%, var(--border)); }
+  .card h3 {
+    font-size: 15px; font-weight: 700; margin-bottom: 14px; color: var(--text);
+    display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+  }
+  .kpi-label { font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 6px; }
+  .kpi-val { font-size: 27px; font-weight: 800; line-height: 1.2; font-variant-numeric: tabular-nums; }
+  .kpi-sub { font-size: 12px; color: var(--primary); font-weight: 600; margin-top: 6px; }
 
   /* Controls */
   .btn {
-    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-    padding: 9px 16px; border-radius: 10px; border: 1px solid transparent;
-    font-size: 13px; font-weight: 700; cursor: pointer; transition: 0.15s;
+    display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+    min-height: 40px; padding: 8px 15px; border-radius: var(--radius-sm); border: 1px solid transparent;
+    font-size: 13px; font-weight: 700; transition: background 0.16s ease, border-color 0.16s ease, transform 0.12s ease;
+    white-space: nowrap;
   }
-  .btn-primary { background: var(--primary); color: #fff; }
+  .btn:active:not(:disabled) { transform: scale(0.98); }
+  .btn-primary { background: var(--primary); color: #ffffff; }
   .btn-primary:hover { background: var(--primary-hover); }
   .btn-ghost { background: var(--surface-2); border-color: var(--border); color: var(--text); }
-  .btn-ghost:hover { border-color: var(--primary); }
-  .btn-danger { background: rgba(239,68,68,0.16); color: #f87171; border-color: rgba(239,68,68,0.35); }
-  .btn-warn { background: rgba(245,158,11,0.16); color: #fbbf24; border-color: rgba(245,158,11,0.35); }
-  .btn-sm { padding: 5px 10px; font-size: 12px; border-radius: 8px; }
-  .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+  .btn-ghost:hover { background: var(--surface-hover); border-color: var(--border-strong); }
+  .btn-danger { background: rgba(239,68,68,0.14); color: #f87171; border-color: rgba(239,68,68,0.34); }
+  .btn-danger:hover { background: rgba(239,68,68,0.22); }
+  [data-theme="light"] .btn-danger { color: #dc2626; }
+  .btn-warn { background: rgba(245,158,11,0.14); color: #fbbf24; border-color: rgba(245,158,11,0.34); }
+  .btn-warn:hover { background: rgba(245,158,11,0.22); }
+  [data-theme="light"] .btn-warn { color: #b45309; }
+  .btn-sm { min-height: 34px; padding: 5px 11px; font-size: 12px; border-radius: 9px; }
+  .btn:disabled { opacity: 0.48; cursor: not-allowed; }
 
   .input, select, textarea {
     width: 100%; background: var(--surface-2); border: 1px solid var(--border);
-    border-radius: 10px; padding: 10px 12px; font-size: 14px; outline: none;
+    border-radius: var(--radius-sm); padding: 10px 13px; font-size: 14px; outline: none;
+    transition: border-color 0.16s ease, box-shadow 0.16s ease;
   }
-  .input:focus, select:focus, textarea:focus { border-color: var(--primary); }
+  .input:focus, select:focus, textarea:focus {
+    border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-soft);
+  }
   label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 6px; font-weight: 600; }
   .field { margin-bottom: 14px; }
   .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
 
   /* Tables */
-  .table-wrap { overflow-x: auto; }
-  table { width: 100%; border-collapse: collapse; font-size: 13px; }
-  th, td { padding: 10px 12px; text-align: right; border-bottom: 1px solid var(--border); }
-  th { color: var(--muted); font-weight: 700; font-size: 12px; }
-  tr:hover td { background: rgba(16,185,129,0.04); }
+  .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; border-radius: 10px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; min-width: 480px; }
+  th, td { padding: 11px 12px; text-align: right; border-bottom: 1px solid var(--border); vertical-align: middle; }
+  th { color: var(--muted); font-weight: 700; font-size: 12px; background: var(--surface-2); position: sticky; top: 0; z-index: 1; }
+  tr:hover td { background: var(--primary-soft); }
 
   /* Progress & Bars */
-  .bar-bg { height: 10px; background: var(--surface-2); border-radius: 999px; overflow: hidden; margin-top: 6px; }
-  .bar-fill { height: 100%; background: linear-gradient(90deg, var(--primary), var(--gold)); border-radius: 999px; transition: width 0.3s; }
+  .bar-bg { height: 9px; background: var(--surface-2); border-radius: 999px; overflow: hidden; margin-top: 6px; }
+  .bar-fill { height: 100%; background: linear-gradient(90deg, var(--primary), var(--gold)); border-radius: 999px; transition: width 0.3s ease; }
   .stat-row { margin-bottom: 10px; font-size: 13px; }
-  .stat-row-top { display: flex; justify-content: space-between; }
+  .stat-row-top { display: flex; justify-content: space-between; font-variant-numeric: tabular-nums; }
 
   /* Preview & Logs */
   .tg-preview {
     background: #0e1621; color: #f5f5f5; border-radius: 14px; padding: 14px 16px;
     font-size: 14px; line-height: 1.75; white-space: pre-wrap; border: 1px solid rgba(255,255,255,0.08);
-    min-height: 90px;
+    min-height: 90px; word-break: break-word;
   }
   .log-box {
-    background: #070d0c; border: 1px solid var(--border); border-radius: 12px;
-    padding: 12px; max-height: 520px; overflow-y: auto; font-family: ui-monospace, Consolas, monospace; font-size: 12px; direction: ltr; text-align: left;
+    background: #060a11; border: 1px solid var(--border); border-radius: 12px;
+    padding: 12px; max-height: 540px; overflow-y: auto;
+    font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 12px; direction: ltr; text-align: left;
   }
-  .log-line { padding: 3px 0; border-bottom: 1px solid rgba(255,255,255,0.04); word-break: break-word; }
+  .log-line { padding: 4px 0; border-bottom: 1px solid rgba(255,255,255,0.04); word-break: break-word; }
   .log-warn { color: #fbbf24; }
   .log-error { color: #f87171; }
-  .log-info { color: #a7f3d0; }
+  .log-info { color: #6ee7b7; }
 
   .toast {
-    position: fixed; bottom: 20px; left: 20px; background: var(--surface); border: 1px solid var(--primary);
-    color: var(--text); padding: 12px 18px; border-radius: 12px; font-size: 13px; font-weight: 700;
-    box-shadow: 0 10px 30px rgba(0,0,0,0.4); z-index: 999; max-width: 360px;
+    position: fixed; bottom: calc(20px + var(--safe-bottom)); left: 20px;
+    background: var(--surface); border: 1px solid var(--primary);
+    color: var(--text); padding: 12px 18px; border-radius: 14px; font-size: 13px; font-weight: 700;
+    box-shadow: var(--shadow-lg); z-index: 999; max-width: min(380px, calc(100vw - 32px));
   }
-  .badge { padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; }
-  .badge-ok { background: rgba(16,185,129,0.18); color: #34d399; }
-  .badge-off { background: rgba(239,68,68,0.18); color: #f87171; }
+  .badge { display: inline-flex; align-items: center; padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 700; white-space: nowrap; }
+  .badge-ok { background: rgba(16,185,129,0.16); color: #34d399; }
+  [data-theme="light"] .badge-ok { color: #047857; }
+  .badge-off { background: rgba(239,68,68,0.16); color: #f87171; }
+  [data-theme="light"] .badge-off { color: #b91c1c; }
 
-  @media (max-width: 860px) {
-    #appView { grid-template-columns: 1fr; }
+  /* Mobile Bottom Navigation & Drawer Backdrop */
+  .drawer-backdrop {
+    display: none; position: fixed; inset: 0; background: rgba(2, 6, 23, 0.65);
+    backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); z-index: 60;
+  }
+  .drawer-backdrop.open { display: block; }
+
+  .mobile-bottom-nav {
+    display: none; position: fixed; bottom: 0; left: 0; right: 0; z-index: 50;
+    background: color-mix(in srgb, var(--surface) 94%, transparent);
+    backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+    border-top: 1px solid var(--border);
+    padding: 6px max(8px, var(--safe-right)) calc(6px + var(--safe-bottom)) max(8px, var(--safe-left));
+    grid-template-columns: repeat(5, 1fr); gap: 4px;
+  }
+  .bnav-btn {
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+    min-height: 50px; border: none; background: transparent; color: var(--muted);
+    border-radius: 12px; font-size: 11px; font-weight: 700; padding: 4px 2px;
+    transition: color 0.16s ease, background 0.16s ease;
+  }
+  .bnav-btn.active { color: var(--primary); background: var(--primary-soft); }
+
+  /* Modal Sheet (iOS PWA Install Guide) */
+  .modal-overlay {
+    position: fixed; inset: 0; z-index: 1000; background: rgba(2, 6, 23, 0.7);
+    backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+    display: flex; align-items: flex-end; justify-content: center; padding: 16px;
+  }
+  .modal-sheet {
+    width: 100%; max-width: 440px; background: var(--surface); border: 1px solid var(--border);
+    border-radius: 22px; padding: 24px 22px calc(22px + var(--safe-bottom)); box-shadow: var(--shadow-lg);
+  }
+  .modal-sheet h3 { font-size: 17px; font-weight: 800; margin-bottom: 10px; color: var(--text); }
+  .modal-sheet ol { padding-right: 20px; font-size: 14px; color: var(--muted); line-height: 1.9; margin-bottom: 18px; }
+
+  /* Tablet & Mobile Responsive Breakpoints */
+  @media (max-width: 1160px) {
+    .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (max-width: 900px) {
+    #appView { display: block; }
     .sidebar {
-      position: static; height: auto; flex-direction: row; flex-wrap: wrap;
-      border-left: none; border-bottom: 1px solid var(--border); padding: 12px;
+      position: fixed; top: 0; right: 0; bottom: 0; width: min(300px, 84vw); height: 100dvh;
+      transform: translateX(105%); transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+      z-index: 70; box-shadow: var(--shadow-lg); border-left: 1px solid var(--border);
     }
-    .brand { width: 100%; padding-bottom: 10px; }
-    .nav-btn { width: auto; flex: 1 1 auto; justify-content: center; padding: 8px 10px; font-size: 12px; }
-    .sidebar-footer { width: 100%; flex-direction: row; }
-    .main { padding: 16px; }
+    .sidebar.open { transform: translateX(0); }
+    .mobile-menu-btn { display: inline-flex; }
+    .mobile-bottom-nav { display: grid; }
+    .main {
+      padding: 0 max(14px, var(--safe-right)) calc(var(--bottom-bar-h) + var(--safe-bottom) + 22px) max(14px, var(--safe-left));
+    }
+    .grid-2 { grid-template-columns: 1fr; }
+    .topbar h2 { font-size: 17px; }
+    #sysPill { display: none; }
+    .toast { bottom: calc(var(--bottom-bar-h) + var(--safe-bottom) + 12px); left: 16px; right: 16px; max-width: none; text-align: center; }
+  }
+  @media (max-width: 520px) {
+    .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .card { padding: 14px; border-radius: 14px; }
+    .kpi-val { font-size: 22px; }
+    .btn { min-height: 44px; padding: 9px 13px; }
+    .btn-sm { min-height: 38px; padding: 6px 10px; }
+    .input, select, textarea { font-size: 16px; min-height: 44px; } /* Prevent iOS Safari zoom on focus */
+    th, td { padding: 9px 8px; font-size: 12px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; scroll-behavior: auto !important; }
   }
 </style>
 </head>
@@ -173,24 +350,27 @@
 <!-- LOGIN VIEW -->
 <div id="loginView">
   <div class="login-card">
-    <div class="login-logo">🕌</div>
+    <div class="login-logo-wrap">
+      <img src="/icon-512.png" alt="Maktbti" onerror="this.src='/icon.svg'" />
+    </div>
     <h1>لوحة تحكم بوت مكتبتي</h1>
     <p>دخول آمن بتحقق سريع (OTP) — يُرسل كود من 6 أرقام إلى حسابك في تيليجرام مباشرة.</p>
 
     <div id="otpStep1">
-      <button class="btn btn-primary" style="width:100%;padding:12px;" id="btnReqOtp" onclick="requestOtp()">
-        🔐 أرسل كود الدخول على تيليجرام
+      <button class="btn btn-primary" style="width:100%;min-height:46px;" id="btnReqOtp" onclick="requestOtp()">
+        <svg class="ico" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+        <span>أرسل كود الدخول على تيليجرام</span>
       </button>
     </div>
 
     <div id="otpStep2" class="hidden" style="margin-top:16px;">
       <div class="field">
-        <label>أدخل كود التحقق (6 أرقام)</label>
-        <input id="otpInput" class="input" type="text" inputmode="numeric" maxlength="6" placeholder="123456" style="text-align:center;font-size:22px;letter-spacing:6px;" />
+        <label for="otpInput">أدخل كود التحقق (6 أرقام)</label>
+        <input id="otpInput" class="input" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456" style="text-align:center;font-size:22px;letter-spacing:6px;" />
       </div>
       <div class="row">
-        <button class="btn btn-primary" style="flex:1;" onclick="verifyOtp()">✅ دخول</button>
-        <button class="btn btn-ghost" onclick="requestOtp()">🔄 إعادة إرسال</button>
+        <button class="btn btn-primary" style="flex:1;" onclick="verifyOtp()">تأكيد الدخول</button>
+        <button class="btn btn-ghost" onclick="requestOtp()">إعادة إرسال</button>
       </div>
     </div>
     <p id="loginMsg" style="margin-top:14px;font-size:13px;color:var(--primary);"></p>
@@ -199,38 +379,99 @@
 
 <!-- MAIN DASHBOARD VIEW -->
 <div id="appView" class="hidden">
-  <aside class="sidebar">
+  <div id="drawerBackdrop" class="drawer-backdrop" onclick="closeMobileDrawer()"></div>
+
+  <aside class="sidebar" id="sidebarNav" aria-label="القائمة الرئيسية">
     <div class="brand">
-      <span style="font-size:28px;">🌿</span>
+      <div class="brand-avatar"><img src="/icon-512.png" alt="Maktbti" onerror="this.src='/icon.svg'" /></div>
       <div>
         <div class="brand-title">مكتبتي | Maktbti</div>
         <div class="brand-sub" id="botUserLabel">@maktbti_bot</div>
       </div>
     </div>
 
-    <button class="nav-btn active" data-tab="overview" onclick="switchTab('overview')">📊 الرئيسية والإحصائيات</button>
-    <button class="nav-btn" data-tab="broadcast" onclick="switchTab('broadcast')">📢 استوديو البث المتقدم</button>
-    <button class="nav-btn" data-tab="users" onclick="switchTab('users')">👥 المستخدمون والقنوات</button>
-    <button class="nav-btn" data-tab="scheduler" onclick="switchTab('scheduler')">⏰ الجدولة والتقويم</button>
-    <button class="nav-btn" data-tab="community" onclick="switchTab('community')">🤝 الختمات والصدقة</button>
-    <button class="nav-btn" data-tab="content" onclick="switchTab('content')">📚 مدير المحتوى (CMS)</button>
-    <button class="nav-btn" data-tab="maintenance" onclick="switchTab('maintenance')">🛡️ الصيانة والحظر والأمان</button>
-    <button class="nav-btn" data-tab="settings" onclick="switchTab('settings')">⚙️ إعدادات البوت</button>
-    <button class="nav-btn" data-tab="logs" onclick="switchTab('logs')">📜 اللوج المباشر</button>
+    <div class="nav-group-label">التحكم والمتابعة</div>
+    <button class="nav-btn active" data-tab="overview" onclick="switchTab('overview')">
+      <svg class="ico" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>
+      <span>الرئيسية والإحصائيات</span>
+    </button>
+    <button class="nav-btn" data-tab="broadcast" onclick="switchTab('broadcast')">
+      <svg class="ico" viewBox="0 0 24 24"><path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></svg>
+      <span>استوديو البث المتقدم</span>
+    </button>
+    <button class="nav-btn" data-tab="users" onclick="switchTab('users')">
+      <svg class="ico" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+      <span>المستخدمون والقنوات</span>
+    </button>
+    <button class="nav-btn" data-tab="scheduler" onclick="switchTab('scheduler')">
+      <svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 15"/></svg>
+      <span>الجدولة والتقويم</span>
+    </button>
+
+    <div class="nav-group-label">المحتوى والنظام</div>
+    <button class="nav-btn" data-tab="community" onclick="switchTab('community')">
+      <svg class="ico" viewBox="0 0 24 24"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>
+      <span>الختمات والصدقة</span>
+    </button>
+    <button class="nav-btn" data-tab="content" onclick="switchTab('content')">
+      <svg class="ico" viewBox="0 0 24 24"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>
+      <span>مدير المحتوى (CMS)</span>
+    </button>
+    <button class="nav-btn" data-tab="maintenance" onclick="switchTab('maintenance')">
+      <svg class="ico" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+      <span>الصيانة والحظر والأمان</span>
+    </button>
+    <button class="nav-btn" data-tab="settings" onclick="switchTab('settings')">
+      <svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      <span>إعدادات البوت</span>
+    </button>
+    <button class="nav-btn" data-tab="logs" onclick="switchTab('logs')">
+      <svg class="ico" viewBox="0 0 24 24"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+      <span>اللوج المباشر</span>
+    </button>
 
     <div class="sidebar-footer">
-      <button class="btn btn-ghost btn-sm" onclick="toggleTheme()">🌓 تبديل المظهر</button>
-      <button class="btn btn-danger btn-sm" onclick="logout()">🚪 تسجيل الخروج</button>
+      <button class="btn btn-primary btn-sm hidden" id="btnInstallSidebar" onclick="triggerPwaInstall()">
+        <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        <span>تثبيت كتطبيق (PWA)</span>
+      </button>
+      <button class="btn btn-ghost btn-sm" onclick="toggleTheme()">
+        <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+        <span>تبديل المظهر</span>
+      </button>
+      <button class="btn btn-danger btn-sm" onclick="logout()">
+        <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+        <span>تسجيل الخروج</span>
+      </button>
     </div>
   </aside>
 
   <main class="main">
-    <div class="topbar">
-      <h2 id="pageTitle">📊 الرئيسية والإحصائيات</h2>
-      <div class="row">
+    <header class="topbar">
+      <div class="topbar-start">
+        <button class="mobile-menu-btn" onclick="openMobileDrawer()" aria-label="فتح القائمة">
+          <svg class="ico" viewBox="0 0 24 24"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/></svg>
+        </button>
+        <h2 id="pageTitle">الرئيسية والإحصائيات</h2>
+      </div>
+      <div class="topbar-actions">
         <span class="pill"><span class="dot"></span> <span id="hijriPill">...</span></span>
         <span class="pill" id="sysPill">RAM: -- MB</span>
-        <button class="btn btn-ghost btn-sm" onclick="refreshCurrentTab()">🔄 تحديث</button>
+        <button class="btn btn-ghost btn-sm" onclick="refreshCurrentTab()" aria-label="تحديث البيانات">
+          <svg class="ico ico-sm" viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+          <span>تحديث</span>
+        </button>
+      </div>
+    </header>
+
+    <div id="pwaInstallBanner" class="pwa-banner hidden">
+      <div class="pwa-banner-text">
+        ثبّت لوحة تحكم مكتبتي كتطبيق على جهازك
+        <small>وصول سريع بملء الشاشة على Android و iOS بدون شريط المتصفح</small>
+      </div>
+      <div class="row">
+        <button class="btn btn-primary btn-sm" onclick="triggerPwaInstall()">تثبيت الآن</button>
+        <button class="btn btn-ghost btn-sm" onclick="dismissPwaBanner()">لاحقاً</button>
       </div>
     </div>
 
@@ -611,6 +852,43 @@
       </div>
     </section>
   </main>
+
+  <!-- MOBILE BOTTOM NAVIGATION BAR (Android & iOS) -->
+  <nav class="mobile-bottom-nav" aria-label="التنقل السريع">
+    <button class="bnav-btn active" data-tab="overview" onclick="switchTab('overview')">
+      <svg class="ico" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>
+      <span>الرئيسية</span>
+    </button>
+    <button class="bnav-btn" data-tab="broadcast" onclick="switchTab('broadcast')">
+      <svg class="ico" viewBox="0 0 24 24"><path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></svg>
+      <span>البث</span>
+    </button>
+    <button class="bnav-btn" data-tab="users" onclick="switchTab('users')">
+      <svg class="ico" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/></svg>
+      <span>المستخدمون</span>
+    </button>
+    <button class="bnav-btn" data-tab="scheduler" onclick="switchTab('scheduler')">
+      <svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 15"/></svg>
+      <span>الجدولة</span>
+    </button>
+    <button class="bnav-btn" data-tab="more" onclick="openMobileDrawer()">
+      <svg class="ico" viewBox="0 0 24 24"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/></svg>
+      <span>المزيد</span>
+    </button>
+  </nav>
+</div>
+
+<!-- iOS ADD-TO-HOME-SCREEN GUIDE MODAL -->
+<div id="iosInstallModal" class="modal-overlay hidden" onclick="if(event.target===this)this.classList.add('hidden')">
+  <div class="modal-sheet">
+    <h3>تثبيت لوحة مكتبتي على iPhone / iPad</h3>
+    <ol>
+      <li>افتح هذه الصفحة في متصفح <b>Safari</b>.</li>
+      <li>اضغط على زر <b>المشاركة (Share)</b> أسفل الشاشة.</li>
+      <li>مرّر للأسفل واختر <b>إضافة إلى الشاشة الرئيسية (Add to Home Screen)</b> ثم اضغط <b>إضافة</b>.</li>
+    </ol>
+    <button class="btn btn-primary" style="width:100%;" onclick="document.getElementById('iosInstallModal').classList.add('hidden')">حسناً، فهمت</button>
+  </div>
 </div>
 
 <div id="toast" class="toast hidden"></div>
@@ -731,13 +1009,90 @@ const TAB_TITLES = {
   logs: '📜 اللوج المباشر',
 };
 
+function openMobileDrawer() {
+  document.getElementById('sidebarNav')?.classList.add('open');
+  document.getElementById('drawerBackdrop')?.classList.add('open');
+}
+function closeMobileDrawer() {
+  document.getElementById('sidebarNav')?.classList.remove('open');
+  document.getElementById('drawerBackdrop')?.classList.remove('open');
+}
+
 function switchTab(tab) {
+  if (!TAB_TITLES[tab]) tab = 'overview';
   currentTab = tab;
   document.getElementById('pageTitle').textContent = TAB_TITLES[tab] || '';
   document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+  const primaryMobileTabs = ['overview', 'broadcast', 'users', 'scheduler'];
+  document.querySelectorAll('.bnav-btn').forEach(b => {
+    const isActive = b.dataset.tab === tab || (b.dataset.tab === 'more' && !primaryMobileTabs.includes(tab));
+    b.classList.toggle('active', isActive);
+  });
   document.querySelectorAll('main section').forEach(s => s.classList.add('hidden'));
   document.getElementById('tab-' + tab).classList.remove('hidden');
+  closeMobileDrawer();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
   refreshCurrentTab();
+}
+
+// --- PWA Registration & Android/iOS Install Flow ---
+let deferredInstallPrompt = null;
+const isIosDevice = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
+const isStandalonePwa = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js').catch(() => {});
+  });
+}
+
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  deferredInstallPrompt = e;
+  document.getElementById('btnInstallSidebar')?.classList.remove('hidden');
+  if (!localStorage.getItem('maktbti_pwa_dismissed')) {
+    document.getElementById('pwaInstallBanner')?.classList.remove('hidden');
+  }
+});
+
+window.addEventListener('appinstalled', () => {
+  deferredInstallPrompt = null;
+  document.getElementById('btnInstallSidebar')?.classList.add('hidden');
+  document.getElementById('pwaInstallBanner')?.classList.add('hidden');
+  toast('✅ تم تثبيت لوحة تحكم مكتبتي كتطبيق على جهازك!');
+});
+
+if (isIosDevice && !isStandalonePwa) {
+  window.addEventListener('DOMContentLoaded', () => {
+    document.getElementById('btnInstallSidebar')?.classList.remove('hidden');
+    if (!localStorage.getItem('maktbti_pwa_dismissed')) {
+      document.getElementById('pwaInstallBanner')?.classList.remove('hidden');
+    }
+  });
+}
+
+async function triggerPwaInstall() {
+  if (deferredInstallPrompt) {
+    deferredInstallPrompt.prompt();
+    const { outcome } = await deferredInstallPrompt.userChoice;
+    deferredInstallPrompt = null;
+    if (outcome === 'accepted') {
+      document.getElementById('pwaInstallBanner')?.classList.add('hidden');
+      document.getElementById('btnInstallSidebar')?.classList.add('hidden');
+    }
+    return;
+  }
+  if (isIosDevice) {
+    closeMobileDrawer();
+    document.getElementById('iosInstallModal')?.classList.remove('hidden');
+    return;
+  }
+  toast('افتح قائمة المتصفح واختر "تثبيت التطبيق" أو "إضافة إلى الشاشة الرئيسية".');
+}
+
+function dismissPwaBanner() {
+  localStorage.setItem('maktbti_pwa_dismissed', '1');
+  document.getElementById('pwaInstallBanner')?.classList.add('hidden');
 }
 
 function refreshCurrentTab() {

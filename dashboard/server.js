@@ -442,6 +442,38 @@ export default function startDashboard(client, config = {}) {
             const pathname = urlObj.pathname;
             const method = req.method || 'GET';
 
+            // --- Static PWA Assets (Manifest, Service Worker, Icons) ---
+            if (method === 'GET' && pathname === '/manifest.webmanifest') {
+                const p = path.join(PUBLIC_DIR, 'manifest.webmanifest');
+                if (!fs.existsSync(p)) return sendJson(res, 404, { ok: false, error: 'Not Found' });
+                setSecurityHeaders(res);
+                res.writeHead(200, { 'Content-Type': 'application/manifest+json; charset=utf-8', 'Cache-Control': 'no-cache' });
+                return res.end(fs.readFileSync(p, 'utf8'));
+            }
+            if (method === 'GET' && pathname === '/sw.js') {
+                const p = path.join(PUBLIC_DIR, 'sw.js');
+                if (!fs.existsSync(p)) return sendJson(res, 404, { ok: false, error: 'Not Found' });
+                setSecurityHeaders(res);
+                res.writeHead(200, {
+                    'Content-Type': 'application/javascript; charset=utf-8',
+                    'Cache-Control': 'no-cache',
+                    'Service-Worker-Allowed': '/',
+                });
+                return res.end(fs.readFileSync(p, 'utf8'));
+            }
+            if (method === 'GET' && pathname === '/icon.svg') {
+                const p = path.join(PUBLIC_DIR, 'icon.svg');
+                if (!fs.existsSync(p)) return sendJson(res, 404, { ok: false, error: 'Not Found' });
+                res.writeHead(200, { 'Content-Type': 'image/svg+xml', 'Cache-Control': 'public, max-age=86400' });
+                return res.end(fs.readFileSync(p));
+            }
+            if (method === 'GET' && (pathname === '/icon-512.png' || pathname === '/apple-touch-icon.png')) {
+                const p = path.join(__dirname, './logo.png');
+                if (!fs.existsSync(p)) return sendJson(res, 404, { ok: false, error: 'Not Found' });
+                res.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=86400' });
+                return res.end(fs.readFileSync(p));
+            }
+
             // --- Static Frontend (SPA fallback for /, /index.html, /index.php) ---
             if (method === 'GET' && !pathname.startsWith('/api/')) {
                 const htmlPath = path.join(PUBLIC_DIR, 'index.html');
