@@ -1,4 +1,4 @@
-import { saveChatFromCtx } from '../module/database_telegram.js';
+import { saveChatFromCtx, onChatPurged } from '../module/database_telegram.js';
 import { readChatRecord, updateChatRecord } from '../module/userPrefs.js';
 import { getCityByKey } from './prayer_times.js';
 import { getTodayStr, safeEditOrReply } from '../module/uiHelpers.js';
@@ -38,6 +38,11 @@ export const FREQUENCY_PRESETS = {
 // Bounded daily delivery tracker to honor user.maxDailyNotifs without excessive disk writes
 const dailyDeliveryCounts = new Map();
 let lastDeliveryCountDate = getTodayStr();
+
+onChatPurged((idStr) => {
+    dailyDeliveryCounts.delete(idStr);
+    dailyDeliveryCounts.delete(Number(idStr));
+});
 
 function getUserLocalHour(user, now = new Date()) {
     const city = user?.prayerCity ? getCityByKey(user.prayerCity) : null;

@@ -7,7 +7,7 @@ import axios from 'axios';
 import { DEFAULT_ADMIN_ID } from '../module/auth.js';
 import get_database_telegram, { invalidateDatabaseCache } from '../module/get_database_telegram.js';
 import { createZipBuffer, extractZipBuffer } from '../module/zipUtils.js';
-import { removeDeadChat } from '../module/database_telegram.js';
+import { removeDeadChat, purgeOrphanCommunityData } from '../module/database_telegram.js';
 import { readChatRecord, updateChatRecord } from '../module/userPrefs.js';
 import { NOTIFICATION_TOPICS, isSubscribed } from '../button/notification_settings.js';
 import {
@@ -358,6 +358,7 @@ async function scanDbHealth(cleanup = false) {
     let removedCorrupt = 0;
     let quizOnlyCount = 0;
     let disabledCount = 0;
+    const validChatIds = new Set();
 
     for (let i = 0; i < chatFiles.length; i += 100) {
         const chunk = chatFiles.slice(i, i + 100);
@@ -368,6 +369,9 @@ async function scanDbHealth(cleanup = false) {
                     const st = await fs.promises.stat(full);
                     totalBytes += st.size;
                     const data = JSON.parse(await fs.promises.readFile(full, 'utf8'));
+                    const idKey = f.replace(/\.json$/i, '');
+                    validChatIds.add(idKey);
+                    if (data?.id !== undefined) validChatIds.add(String(data.id));
                     if (data?.quizOnly) quizOnlyCount++;
                     if (data?.evenPost === false) disabledCount++;
                 } catch {
@@ -381,11 +385,18 @@ async function scanDbHealth(cleanup = false) {
         );
     }
 
+    let removedOrphans = 0;
+    if (cleanup) {
+        const orphanRes = purgeOrphanCommunityData(validChatIds);
+        removedOrphans = orphanRes.totalRemoved;
+    }
+
     return {
         totalFiles: chatFiles.length,
         totalSizeMb: Number((totalBytes / (1024 * 1024)).toFixed(2)),
         corruptCount,
         removedCorrupt,
+        removedOrphans,
         quizOnlyCount,
         disabledCount,
     };
@@ -600,6 +611,7 @@ export default function startDashboard(client, config = {}) {
                 }
                 if (body.action === 'block') {
                     const r = blockUser(chatId, body.reason || 'حظر من قائمة المستخدمين', adminId);
+                    if (r.ok) removeDeadChat(chatId);
                     return sendJson(res, r.ok ? 200 : 400, r);
                 }
                 if (body.action === 'message') {
@@ -812,6 +824,7 @@ export default function startDashboard(client, config = {}) {
             if (method === 'POST' && pathname === '/api/blocklist') {
                 const body = await readJsonBody(req);
                 const r = blockUser(body.id, body.reason, adminId);
+                if (r.ok) removeDeadChat(body.id);
                 return sendJson(res, r.ok ? 200 : 400, r);
             }
             const blkDel = pathname.match(/^\/api\/blocklist\/(-?\d+)$/);
@@ -827,7 +840,11 @@ export default function startDashboard(client, config = {}) {
             if (method === 'POST' && pathname === '/api/maintenance/cleanup') {
                 const health = await scanDbHealth(true);
                 invalidateDatabaseCache();
-                return sendJson(res, 200, { ok: true, health, message: `تم الفحص والتنظيف (حُذف ${health.removedCorrupt} ملف تالف).` });
+                return sendJson(res, 200, {
+                    ok: true,
+                    health,
+                    message: `تم الفحص والتنظيف (حُذف ${health.removedCorrupt} ملف تالف و${health.removedOrphans} سجل مجتمعي غير مرتبط).`,
+                });
             }
             if (method === 'GET' && pathname === '/api/maintenance/backup-db') {
                 const dbDir = path.join(__dirname, './database');

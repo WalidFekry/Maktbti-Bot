@@ -2,6 +2,7 @@ import fs from 'fs-extra';
 import path from 'path';
 import { withPage } from './browserPool.js';
 import escapeHtml from './escapeHtml.js';
+import { onChatPurged } from './database_telegram.js';
 
 const __dirname = path.resolve();
 
@@ -60,6 +61,11 @@ export const CARD_THEMES = {
 const userRateLimits = new Map();
 const MAX_CARDS_PER_HOUR = 5;
 const HOUR_MS = 60 * 60 * 1000;
+
+onChatPurged((idStr) => {
+    userRateLimits.delete(idStr);
+    userRateLimits.delete(Number(idStr));
+});
 
 export function checkCardRateLimit(userId) {
     const now = Date.now();

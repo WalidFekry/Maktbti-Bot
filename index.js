@@ -38,6 +38,9 @@ async function teleAltaqwaa() {
     const client = new Telegraf(config?.token_telegram, options);
     const stage = new Scenes.Stage(WizardScene);
     client.use((ctx, next) => {
+        // السماح لأحداث الحظر/المغادرة (my_chat_member) بالمرور لتنظيف بيانات المستخدم فوراً حتى لو كان في قائمة الحظر
+        const memberStatus = ctx?.update?.my_chat_member?.new_chat_member?.status;
+        if (memberStatus === 'left' || memberStatus === 'kicked') return next();
         const uid = ctx?.from?.id ?? ctx?.chat?.id;
         if (uid !== undefined && isBlockedUser(uid)) return;
         return next();

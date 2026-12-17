@@ -50,7 +50,7 @@ function saveJsonMap(filePath, data, maxKeys = 500) {
     }
 }
 
-export function createSadaqahEntry({ type, targetName, creatorName }) {
+export function createSadaqahEntry({ type, targetName, creatorName, creatorId }) {
     const db = loadJsonMap(SADAQAH_DB);
     const id = crypto.randomBytes(4).toString('hex');
     db[id] = {
@@ -58,6 +58,7 @@ export function createSadaqahEntry({ type, targetName, creatorName }) {
         type, // 'deceased' | 'friend'
         targetName: targetName.slice(0, 60),
         creatorName: (creatorName || DEFAULT_USER_NAME).slice(0, 40),
+        creatorId: creatorId !== undefined && creatorId !== null ? String(creatorId) : undefined,
         dhikrCount: 0,
         createdAt: new Date().toISOString().slice(0, 10),
     };

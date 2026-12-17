@@ -1,5 +1,8 @@
 import fs from 'fs-extra';
 import path from 'path';
+import { isDeadChatError } from './broadcastUtils.js';
+import { removeDeadChat } from './database_telegram.js';
+import { invalidateDatabaseCache } from './get_database_telegram.js';
 
 export function redactSecrets(input) {
     if (!input) return '';
@@ -25,62 +28,15 @@ export default async (error, client) => {
                 fileOld.type = 'supergroup';
                 fs.writeJsonSync(path.join(__dirname, `./database/${id_new}.json`), fileOld, { spaces: '\t' });
                 fs.removeSync(dbPath);
-            } else if (dbPath && fs.existsSync(dbPath)) {
-                fs.removeSync(dbPath);
+                invalidateDatabaseCache();
+            } else if (chatId !== undefined) {
+                removeDeadChat(chatId);
             }
         }
 
-        // حساب محذوف أو حظر البوت أو طرده أو لم يبدأ محادثة خاصة أو حساب بوت آخر
-        else if (
-            desc === 'Forbidden: user is deactivated' ||
-            desc === 'Forbidden: bot was blocked by the user' ||
-            desc === 'Bad Request: chat not found' ||
-            desc === 'Forbidden: bot was kicked from the supergroup chat' ||
-            desc === 'Forbidden: bot was kicked from the group chat' ||
-            desc === 'Forbidden: bot was kicked from the channel chat' ||
-            desc === "Forbidden: bot can't initiate conversation with a user" ||
-            desc === 'Bad Request: USER_BOT_TO_BOT_DISABLED' ||
-            desc === 'Forbidden: user is a bot'
-        ) {
-            if (dbPath && fs.existsSync(dbPath)) fs.removeSync(dbPath);
-        }
-
-        // إذا لم يكن لديك الصلاحيات الكافية لإرسال الفيديوهات
-        else if (desc === 'Bad Request: not enough rights to send videos to the chat') {
-            if (dbPath && fs.existsSync(dbPath)) {
-                const fileJson = fs.readJsonSync(dbPath);
-                fileJson.permissions = fileJson.permissions || {};
-                fileJson.permissions.canSendMessages = false;
-                fs.writeJsonSync(dbPath, fileJson, { spaces: '\t' });
-            }
-            if (chatId !== undefined) {
-                const message = 'طلب غير صالح: لا توجد حقوق كافية لإرسال مقاطع فيديو إلى الدردشة';
-                await client.telegram.sendMessage(chatId, message).catch(() => {});
-            }
-        }
-
-        // إذا لم يكن لديك الصلاحيات الكافية لإرسال الصور
-        else if (desc === 'Bad Request: not enough rights to send photos to the chat') {
-            if (dbPath && fs.existsSync(dbPath)) {
-                const fileJson = fs.readJsonSync(dbPath);
-                fileJson.permissions = fileJson.permissions || {};
-                fileJson.permissions.canSendMessages = false;
-                fs.writeJsonSync(dbPath, fileJson, { spaces: '\t' });
-            }
-            if (chatId !== undefined) {
-                const message = 'طلب غير صالح: لا توجد حقوق كافية لإرسال الصور إلى الدردشة';
-                await client.telegram.sendMessage(chatId, message).catch(() => {});
-            }
-        }
-
-        // إذا لم يكن لديك الصلاحيات الكافية لإرسال رسائل نصية
-        else if (desc === 'Bad Request: not enough rights to send text messages to the chat') {
-            if (dbPath && fs.existsSync(dbPath)) {
-                const fileJson = fs.readJsonSync(dbPath);
-                fileJson.permissions = fileJson.permissions || {};
-                fileJson.permissions.canSendMessages = false;
-                fs.writeJsonSync(dbPath, fileJson, { spaces: '\t' });
-            }
+        // حساب محذوف أو حظر البوت أو طرده أو دردشة غير متاحة أو بدون صلاحيات إرسال — حذف فوري وشامل لكل بياناته
+        else if (isDeadChatError(desc)) {
+            if (chatId !== undefined) removeDeadChat(chatId);
         }
 
         // إذا لم يتم العثور على الرسالة لحذفها أو تعذر حذفها

@@ -1,14 +1,13 @@
 import fs from 'fs-extra';
 import path from 'path';
-import database_telegram from './database_telegram.js';
+import database_telegram, { removeDeadChat } from './database_telegram.js';
 import { getDisplayName } from './userPrefs.js';
 
 export default async function join_left(client) {
-    // هذا الكود يقوم بالتعامل مع أحداث تغيير حالة العضو في المجموعة
+    // هذا الكود يقوم بالتعامل مع أحداث تغيير حالة العضو في المجموعة أو حظر البوت في الخاص
     const sentMessages = new Set(); // متغير مؤقت لتتبع الرسائل المرسلة
 
     client.on("my_chat_member", async (ctx) => {
-        // الحصول على مسار المجلد الحالي
         const __dirname = path.resolve();
         const id_chat = ctx?.chat?.id;
         const username_chat = ctx?.chat?.username;
@@ -33,17 +32,17 @@ export default async function join_left(client) {
                 const displayLabel = getDisplayName(ctx, { preferUsername: true });
                 const message = `مرحبا ${displayLabel} لقد تم تفعيل خدمة إرسال الرسائل بشكل تلقائي \nلتعطيل الخدمة أرسل كلمة تعطيل`;
 
-                await ctx.reply(message);
+                await ctx.reply(message).catch(() => {});
                 if (sentMessages.size >= 5000) sentMessages.clear();
-                sentMessages.add(id_chat); // إضافة معرف الدردشة للرسائل المرسلة
+                sentMessages.add(id_chat);
             }
         } else if (status === 'left' || status === 'kicked') {
-
-            if (existsSync) {
-                fs.removeSync(path.join(__dirname, `./database/${id_chat}.json`));
+            // حذف فوري وشامل لملف المستخدم وكل بيانات خدماته وكاش الذاكرة عند الحظر أو الطرد أو المغادرة
+            removeDeadChat(id_chat);
+            if (ctx.session) {
+                ctx.session = undefined;
             }
-
-            sentMessages.delete(id_chat); // ازالة معرف الدردشة للرسائل المرسلة
+            sentMessages.delete(id_chat);
         }
     });
 }

@@ -55,8 +55,9 @@ export default new Scenes.WizardScene(
 
         const sdqType = ctx.wizard.state.sdqType || 'friend';
         const creatorName = getDisplayName(ctx);
+        const creatorId = ctx?.from?.id || ctx?.chat?.id;
         const footerName = getEffectiveFooterName(ctx);
-        const entry = createSadaqahEntry({ type: sdqType, targetName, creatorName });
+        const entry = createSadaqahEntry({ type: sdqType, targetName, creatorName, creatorId });
         const botUser = ctx?.botInfo?.username || 'maktbti_bot';
         const shareLink = `https://t.me/${botUser}?start=sdq_${entry.id}`;
 
