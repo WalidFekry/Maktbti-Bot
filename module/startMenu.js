@@ -17,6 +17,5 @@ export default function createStartKeyboard(Markup) {
         [Markup.button.callback('أسئلة دينية ⁉️', 'question'), Markup.button.callback('المهمة اليومية 🎯', 'daily_mission'), Markup.button.callback('أوسمتي 🏅', 'my_achievements')],
         [Markup.button.callback('حاسبة الزكاة 💰', 'zakat'), Markup.button.callback('مفضلتي ⭐', 'favorites'), Markup.button.callback('الإشعارات ⚙️', 'notification_settings')],
         [Markup.button.callback('عن البوت ℹ️', 'info'), Markup.button.callback('مشاركة البوت 🔃', 'share')],
-        [Markup.button.callback('➕ أضف البوت لقناتك أو مجموعتك', 'add_to_chat')],
     ]);
 }
