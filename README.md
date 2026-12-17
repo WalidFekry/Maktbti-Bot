@@ -24,57 +24,76 @@
 - **الأذكار والأدعية**: حصن المسلم، **أذكار الصباح والمساء والنوم بالعدّاد**، **المسبحة الإلكترونية وأهداف الاستغفار والصلاة على النبي ﷺ**، و**أدعية مأثورة حسب حالتك** (16 حالة – 80 دعاءً).
 - **الأحاديث والقصص والفتاوى**: **مكتبة الأحاديث الصحيحة** (1,000 حديث موثق من الأربعين النووية والقدسية وصحيح البخاري وصحيح مسلم ورياض الصالحين)، **مكتبة القصص الإسلامية** (300 قصة في 7 أقسام مع البحث)، و**فتاوى الشيخ ابن باز**.
 - **المجتمع والتفاعل 🎨**: **استوديو تصميم البطاقات** (مع بطاقات الاقتباس والأحاديث والقصص و**بطاقة صدقة جارية/إهداء ذكر**)، **تحدي الصحبة الصالحة الأسبوعي**، **المسابقات اليومية ولوحة المتصدرين**، **96 مهمة إيمانية**، **حاسبة الزكاة مع مُذكّر الحَول الهجري**، والوضع السريع (`@maktbti_bot`).
-- **النشر التلقائي الذكي ⚙️**: جدولة تلقائية محمية بـ **ساعات الهدوء** و**الحد اليومي** و**إزاحة الهلال الهجري** (`/settings` و`/sethijrioffset`) مع تحكّم كامل لكل قسم.
+- **النشر التلقائي الذكي ⚙️**: جدولة تلقائية محمية بـ **ساعات الهدوء** و**الحد اليومي** و**إزاحة الهلال الهجري** (`/settings` و`/sethijrioffset`) مع حذف تلقائي فوري لبيانات أي مستخدم يحظر البوت أو يحذف حسابه.
+- **لوحة تحكم ويب مدمجة 🖥️**: إحصائيات مباشرة، استوديو بث متقدم (مع رفع وسائط وأزرار تفاعلية وجدولة وقوالب)، إدارة المستخدمين والقنوات والمحتوى والختمات، نسخ احتياطي واستعادة كاملة لقاعدة البيانات (`ZIP`)، وتعديل جميع إعدادات البوت مباشرة بدخول آمن عبر كود `OTP` على تيليجرام.
 
 ---
 
-## المتطلبات والتشغيل
+## المتطلبات
 
 - **Node.js `>= 22.12`**
-- متصفح **Chromium** أو **Google Chrome**
+- **Chromium / Google Chrome** (لتوليد صور البطاقات والفتاوى):
+  ```bash
+  # Ubuntu / Debian
+  sudo apt update && sudo apt install -y chromium-browser
+  # أو على الإصدارات الأحدث:
+  sudo apt install -y chromium
+  ```
 - توكن البوت من [@BotFather](https://t.me/BotFather) *(ولتفعيل الوضع السريع أرسل `/setinline` في BotFather)*
 
-### 1. إعداد ملف `config.json`
+---
 
-```json
-{
-  "token_telegram": "YOUR_TELEGRAM_BOT_TOKEN",
-  "executablePath": "/usr/bin/chromium-browser",
-  "BOT_OWNER_USERNAME": "your_username"
-}
-```
+## التثبيت والتشغيل السريع
 
-<details>
-<summary>مسارات المتصفح الشائعة حسب نظام التشغيل</summary>
-
-- **Linux**: `/usr/bin/google-chrome-stable` أو `/usr/bin/chromium` أو `/usr/bin/chromium-browser`
-- **Windows**: `C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe`
-- **macOS**: `/Applications/Google Chrome.app/Contents/MacOS/Google Chrome`
-
-</details>
-
-### 2. التثبيت والتشغيل
-
-```bash
-git clone https://github.com/WalidFekry/Maktbti-Bot
-cd Maktbti-Bot
-npm install
-npm start
-```
-
-### 3. التشغيل الدائم باستخدام PM2
+لا تحتاج لإنشاء `config.json` يدوياً — يحتوي المشروع على معالج إعداد تفاعلي (`npm run setup`) يطلب مفتاح البوت، حساب الأدمن، مسار Chromium، وتفعيل لوحة التحكم، ويمكنك تعديلها لاحقاً من اللوحة.
 
 ```bash
 npm install pm2 -g
+git clone https://github.com/WalidFekry/Maktbti-Bot.git
+cd Maktbti-Bot
+npm i
+npm run setup
+```
+
+### التشغيل الدائم وإدارة البوت عبر PM2
+
+```bash
+# تشغيل البوت في الخلفية وتفعيله مع إقلاع السيرفر
 pm2 start index.js --name Maktbti-Bot
 pm2 startup
 pm2 save
+
+# إعادة تشغيل يومية مجدولة (الساعة 11:59 مساءً)
+pm2 restart Maktbti-Bot --cron "59 23 * * *"
 ```
 
-*(اختياري – إعادة تشغيل مجدولة)*:
+### أوامر الإدارة والمتابعة اليومية
+
 ```bash
-pm2 restart Maktbti-Bot --cron "30 23 * * *"
+pm2 restart Maktbti-Bot   # إعادة تشغيل البوت
+pm2 show Maktbti-Bot      # عرض تفاصيل وحالة البوت
+pm2 list                  # عرض جميع العمليات النشطة
+pm2 logs                  # متابعة اللوج المباشر
+pm2 flush                 # مسح ملفات لوج PM2
 ```
+
+### تحديث البوت على السيرفر
+
+```bash
+cd Maktbti-Bot
+git pull
+npm i
+pm2 restart Maktbti-Bot
+```
+
+### لوحة التحكم الويب (Dashboard)
+
+- تعمل افتراضياً على `http://127.0.0.1:3000` (يمكن تغيير البورت أو تعطيلها من `npm run setup` أو من تبويب **إعدادات البوت** داخل اللوحة).
+- لربطها بدومين على **Apache** يمكنك استخدام `.htaccess`:
+  ```apache
+  RewriteEngine On
+  RewriteRule ^(.*)$ http://127.0.0.1:3000/$1 [P,L]
+  ```
 
 ---
 
