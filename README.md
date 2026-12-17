@@ -92,6 +92,12 @@ pm2 restart Maktbti-Bot
 - لربطها بدومين على **Apache** يمكنك استخدام `.htaccess`:
   ```apache
   RewriteEngine On
+
+  # تحويل أي زيارة HTTP إلى HTTPS تلقائياً
+  RewriteCond %{HTTPS} !=on
+  RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+
+  # تمرير كل الطلبات داخلياً للداشبورد على بورت 3000
   RewriteRule ^(.*)$ http://127.0.0.1:3000/$1 [P,L]
   ```
 
