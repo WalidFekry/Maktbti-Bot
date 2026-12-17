@@ -6,3 +6,4 @@ output
 .cache
 config.json
 .maktbti-settings.json
+**/.tmp_*.html
