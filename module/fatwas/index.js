@@ -1,16 +1,15 @@
-import fs from 'fs-extra';
 import path from 'path';
 import CrateHtml from './CrateHtml.js';
 import convertHTMLandCSSToImage from '../convertHTMLandCSSToImage.js';
 import getPuppeteerLaunchOptions from '../puppeteerConfig.js';
+import { loadConfig } from '../configStore.js';
 
 
 export default async function fatwas(username) {
 
     try {
         const __dirname = path.resolve();
-        const config = fs.readJSONSync(path.join(__dirname, './config.json'));
-        const puppeteerConfig = getPuppeteerLaunchOptions(config?.executablePath);
+        const puppeteerConfig = getPuppeteerLaunchOptions(loadConfig()?.executablePath);
         // إنشاء صفحة HTML
         const Html = await CrateHtml(username);
         const result = await convertHTMLandCSSToImage({

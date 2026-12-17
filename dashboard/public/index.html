@@ -215,6 +215,7 @@
     <button class="nav-btn" data-tab="community" onclick="switchTab('community')">🤝 الختمات والصدقة</button>
     <button class="nav-btn" data-tab="content" onclick="switchTab('content')">📚 مدير المحتوى (CMS)</button>
     <button class="nav-btn" data-tab="maintenance" onclick="switchTab('maintenance')">🛡️ الصيانة والحظر والأمان</button>
+    <button class="nav-btn" data-tab="settings" onclick="switchTab('settings')">⚙️ إعدادات البوت</button>
     <button class="nav-btn" data-tab="logs" onclick="switchTab('logs')">📜 اللوج المباشر</button>
 
     <div class="sidebar-footer">
@@ -539,6 +540,65 @@
       </div>
     </section>
 
+    <!-- TAB 5.8: BOT SETTINGS -->
+    <section id="tab-settings" class="hidden">
+      <div class="card">
+        <h3>⚙️ إعدادات البوت والنظام (بديل config.json)</h3>
+        <div class="grid-2" style="margin-bottom:14px;">
+          <div>
+            <label>🔑 مفتاح البوت (Telegram Bot Token)</label>
+            <div style="font-size:12px;color:var(--muted);margin-bottom:6px;">الحالي: <code id="setTokenMasked">--</code></div>
+            <input id="setTokenInput" class="input" type="password" placeholder="اتركه فارغاً للإبقاء على المفتاح الحالي" style="direction:ltr;" />
+          </div>
+          <div>
+            <label>👤 يوزر مالك البوت (Username بدون @)</label>
+            <input id="setOwnerUser" class="input" placeholder="مثال: walidfekry" style="direction:ltr;margin-top:22px;" />
+          </div>
+          <div>
+            <label>🆔 معرّف الأدمن الرقمي (Telegram Owner ID)</label>
+            <input id="setOwnerId" class="input" type="number" placeholder="مثال: 351688450" style="direction:ltr;" />
+          </div>
+          <div>
+            <label>🌐 مسار Google Chrome / Chromium <span id="setChromeStatus" class="badge"></span></label>
+            <input id="setChromePath" class="input" placeholder="/usr/bin/chromium-browser" style="direction:ltr;" />
+            <div id="setChromeDetected" style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap;"></div>
+          </div>
+        </div>
+
+        <div class="grid-2" style="margin-bottom:14px;">
+          <div>
+            <label>🖥️ حالة لوحة التحكم (Dashboard)</label>
+            <select id="setDashEnabled">
+              <option value="true">✅ مفعّلة</option>
+              <option value="false">⛔ معطّلة عند إعادة التشغيل</option>
+            </select>
+          </div>
+          <div class="row">
+            <div style="flex:1;">
+              <label>عنوان الاستماع (Host)</label>
+              <input id="setDashHost" class="input" placeholder="127.0.0.1" style="direction:ltr;" />
+            </div>
+            <div style="width:120px;">
+              <label>البورت (Port)</label>
+              <input id="setDashPort" class="input" type="number" placeholder="3000" style="direction:ltr;" />
+            </div>
+          </div>
+        </div>
+
+        <div style="background:var(--surface-2);border:1px solid var(--border);border-radius:12px;padding:12px 14px;font-size:12px;color:var(--muted);margin-bottom:14px;line-height:1.7;">
+          💡 <b>تثبيت Chromium على Linux:</b>
+          <code style="direction:ltr;display:inline-block;">sudo apt update && sudo apt install -y chromium-browser</code>
+          (أو <code style="direction:ltr;display:inline-block;">sudo apt install -y chromium</code>) — المسار المعتاد: <code style="direction:ltr;">/usr/bin/chromium-browser</code>.
+          <br>تعديل مسار كروم ومعرّف/يوزر الأدمن يُطبّق فوراً بدون إعادة تشغيل.
+        </div>
+
+        <div class="row">
+          <button class="btn btn-primary" id="btnSaveSettings" onclick="saveBotSettings()">💾 حفظ الإعدادات</button>
+          <button class="btn btn-ghost" onclick="loadBotSettings()">🔄 إعادة تحميل</button>
+        </div>
+      </div>
+    </section>
+
     <!-- TAB 6: LOGS -->
     <section id="tab-logs" class="hidden">
       <div class="card">
@@ -666,6 +726,7 @@ const TAB_TITLES = {
   community: '🤝 الختمات الجماعية والصدقة الجارية',
   content: '📚 مدير المحتوى (CMS)',
   maintenance: '🛡️ الصيانة والحظر والأمان',
+  settings: '⚙️ إعدادات البوت والنظام',
   logs: '📜 اللوج المباشر',
 };
 
@@ -686,6 +747,7 @@ function refreshCurrentTab() {
   else if (currentTab === 'community') loadCommunity();
   else if (currentTab === 'content') initCms();
   else if (currentTab === 'maintenance') loadMaintenance();
+  else if (currentTab === 'settings') loadBotSettings();
   else if (currentTab === 'logs') loadLogs();
 }
 
@@ -1452,6 +1514,65 @@ async function deleteCmsItem(id) {
     toast('🗑️ تم الحذف بنجاح');
     loadCms(currentCmsPage);
   } catch (e) { toast(e.message, true); }
+}
+
+// --- BOT SETTINGS ---
+async function loadBotSettings() {
+  try {
+    const d = await api('/api/settings');
+    const s = d.settings || {};
+    document.getElementById('setTokenMasked').textContent = s.hasToken ? s.tokenMasked : 'غير مضبوط';
+    document.getElementById('setTokenInput').value = '';
+    document.getElementById('setOwnerUser').value = s.BOT_OWNER_USERNAME || '';
+    document.getElementById('setOwnerId').value = s.BOT_OWNER_ID || '';
+    document.getElementById('setChromePath').value = s.executablePath || '';
+    document.getElementById('setDashEnabled').value = String(s.dashboardEnabled !== false);
+    document.getElementById('setDashHost').value = s.dashboardHost || '127.0.0.1';
+    document.getElementById('setDashPort').value = s.dashboardPort || 3000;
+
+    const badge = document.getElementById('setChromeStatus');
+    if (!s.executablePath) {
+      badge.className = 'badge';
+      badge.textContent = 'افتراضي (Puppeteer)';
+    } else if (s.chromeExists) {
+      badge.className = 'badge badge-ok';
+      badge.textContent = '✅ المسار موجود';
+    } else {
+      badge.className = 'badge badge-off';
+      badge.textContent = '⚠️ غير موجود على القرص';
+    }
+
+    const detBox = document.getElementById('setChromeDetected');
+    const paths = s.detectedChromePaths || [];
+    detBox.innerHTML = paths.length
+      ? '<span style="font-size:11px;color:var(--muted);">مكتشف تلقائياً:</span>' + paths.map(p =>
+          `<button type="button" class="btn btn-ghost btn-sm" style="font-size:11px;padding:3px 8px;direction:ltr;" onclick="document.getElementById('setChromePath').value=${esc(JSON.stringify(p))}">${esc(p)}</button>`
+        ).join('')
+      : '';
+  } catch (e) { toast(e.message, true); }
+}
+
+async function saveBotSettings() {
+  const btn = document.getElementById('btnSaveSettings');
+  btn.disabled = true;
+  try {
+    const payload = {
+      token_telegram: document.getElementById('setTokenInput').value.trim(),
+      BOT_OWNER_USERNAME: document.getElementById('setOwnerUser').value.trim(),
+      BOT_OWNER_ID: document.getElementById('setOwnerId').value.trim(),
+      executablePath: document.getElementById('setChromePath').value.trim(),
+      dashboardEnabled: document.getElementById('setDashEnabled').value === 'true',
+      dashboardHost: document.getElementById('setDashHost').value.trim(),
+      dashboardPort: document.getElementById('setDashPort').value.trim(),
+    };
+    const r = await api('/api/settings', { method: 'POST', body: JSON.stringify(payload) });
+    toast(r.message || '✅ تم حفظ الإعدادات بنجاح');
+    await loadBotSettings();
+  } catch (e) {
+    toast(e.message, true);
+  } finally {
+    btn.disabled = false;
+  }
 }
 
 // --- LOGS ---

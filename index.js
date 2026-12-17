@@ -15,6 +15,8 @@ import inlineQueryHandler from './module/inlineQuery.js';
 import { closeBrowserPool } from './module/browserPool.js';
 import { installLogBuffer } from './module/logBuffer.js';
 import { isBlockedUser } from './module/blocklist.js';
+import { runInteractiveInstaller } from './module/installer.js';
+import { loadConfig } from './module/configStore.js';
 import startDashboard from './dashboard/server.js';
 
 installLogBuffer();
@@ -33,7 +35,13 @@ async function teleAltaqwaa() {
     fs.existsSync(path.join(__dirname, './database')) ? true :
         fs.mkdirSync(path.join(__dirname, './database'), { recursive: true });
 
-    const config = await fs.readJson(path.join(__dirname, './config.json'));
+    const isSetupOnly = process.argv.includes('--setup');
+    if (isSetupOnly) {
+        await runInteractiveInstaller({ force: true });
+        process.exit(0);
+    }
+
+    const config = await runInteractiveInstaller();
     const options = { channelMode: true, voting: true };
     const client = new Telegraf(config?.token_telegram, options);
     const stage = new Scenes.Stage(WizardScene);
@@ -64,7 +72,8 @@ async function teleAltaqwaa() {
 
     // لوحة التحكم الويب (bot.walid-fekry.com)
 
-    const dashboardServer = config?.dashboardEnabled === false ? null : startDashboard(client, config);
+    const liveConfig = loadConfig();
+    const dashboardServer = liveConfig?.dashboardEnabled === false ? null : startDashboard(client, liveConfig);
 
     // ابدأ التطبيق
 

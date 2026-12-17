@@ -5,6 +5,7 @@ import fs from 'fs-extra';
 import path from 'path';
 import axios from 'axios';
 import { DEFAULT_ADMIN_ID } from '../module/auth.js';
+import { loadConfig, saveConfig, getSanitizedConfig, isValidBotToken } from '../module/configStore.js';
 import get_database_telegram, { invalidateDatabaseCache } from '../module/get_database_telegram.js';
 import { createZipBuffer, extractZipBuffer } from '../module/zipUtils.js';
 import { removeDeadChat, purgeOrphanCommunityData } from '../module/database_telegram.js';
@@ -405,7 +406,11 @@ async function scanDbHealth(cleanup = false) {
 export default function startDashboard(client, config = {}) {
     const host = config?.dashboardHost || '127.0.0.1';
     const port = Number(config?.dashboardPort || 3000);
-    const adminId = config?.BOT_OWNER_ID ? Number(config.BOT_OWNER_ID) : DEFAULT_ADMIN_ID;
+    const getAdminId = () => {
+        const live = loadConfig();
+        return Number(live?.BOT_OWNER_ID || config?.BOT_OWNER_ID || DEFAULT_ADMIN_ID);
+    };
+    const adminId = getAdminId();
 
     // Scheduled Custom Broadcast Runner (checks every 30s)
     const scheduledBcTimer = setInterval(async () => {
@@ -466,7 +471,7 @@ export default function startDashboard(client, config = {}) {
                 activeOtp = { code, expiresAt: Date.now() + OTP_TTL_MS, attempts: 0, requestedAt: Date.now() };
 
                 await client.telegram.sendMessage(
-                    adminId,
+                    getAdminId(),
                     `🔐 <b>كود الدخول إلى لوحة تحكم بوت مكتبتي</b>\n\n` +
                         `الكود: <code>${code}</code>\n` +
                         `⏳ صالح لمدة 5 دقائق فقط.\n` +
@@ -913,6 +918,77 @@ export default function startDashboard(client, config = {}) {
                     restored,
                     skipped,
                     message: `تمت استعادة ${restored.toLocaleString('en-US')} ملف قاعدة بيانات بنجاح${skipped ? ` (تم تخطي ${skipped})` : ''}!`,
+                });
+            }
+
+            // --- Bot & Dashboard Settings (.maktbti-settings.json) ---
+            if (method === 'GET' && pathname === '/api/settings') {
+                return sendJson(res, 200, { ok: true, settings: getSanitizedConfig() });
+            }
+            if (method === 'POST' && pathname === '/api/settings') {
+                const body = await readJsonBody(req);
+                const prev = loadConfig();
+                const patch = {};
+                let requiresRestart = false;
+
+                if (typeof body.token_telegram === 'string' && body.token_telegram.trim()) {
+                    const nextToken = body.token_telegram.trim();
+                    if (!isValidBotToken(nextToken)) {
+                        return sendJson(res, 400, { ok: false, error: 'صيغة مفتاح البوت (Token) غير صالحة' });
+                    }
+                    try {
+                        const check = await axios.get(`https://api.telegram.org/bot${nextToken}/getMe`, { timeout: 10000 });
+                        if (!check.data?.ok) {
+                            return sendJson(res, 400, { ok: false, error: 'مفتاح البوت غير صحيح أو مرفوض من تليجرام' });
+                        }
+                        patch.token_telegram = nextToken;
+                        patch.botInfo = check.data.result;
+                        if (nextToken !== prev.token_telegram) requiresRestart = true;
+                    } catch (err) {
+                        const desc = err?.response?.data?.description || err?.message || 'فشل التحقق من مفتاح البوت';
+                        return sendJson(res, 400, { ok: false, error: `تعذر التحقق من التوكن: ${desc}` });
+                    }
+                }
+
+                if (body.BOT_OWNER_USERNAME !== undefined) {
+                    patch.BOT_OWNER_USERNAME = String(body.BOT_OWNER_USERNAME || '').trim().replace(/^@+/, '');
+                }
+                if (body.BOT_OWNER_ID !== undefined && String(body.BOT_OWNER_ID).trim() !== '') {
+                    const idStr = String(body.BOT_OWNER_ID).trim();
+                    if (!/^\d+$/.test(idStr)) {
+                        return sendJson(res, 400, { ok: false, error: 'معرّف الأدمن الرقمي يجب أن يحتوي على أرقام فقط' });
+                    }
+                    patch.BOT_OWNER_ID = Number(idStr);
+                }
+                if (body.executablePath !== undefined) {
+                    patch.executablePath = String(body.executablePath || '').trim();
+                }
+                if (body.dashboardEnabled !== undefined) {
+                    patch.dashboardEnabled = Boolean(body.dashboardEnabled);
+                    if (patch.dashboardEnabled !== (prev.dashboardEnabled !== false)) requiresRestart = true;
+                }
+                if (body.dashboardHost !== undefined && String(body.dashboardHost).trim()) {
+                    const nextHost = String(body.dashboardHost).trim();
+                    patch.dashboardHost = nextHost;
+                    if (nextHost !== (prev.dashboardHost || '127.0.0.1')) requiresRestart = true;
+                }
+                if (body.dashboardPort !== undefined && String(body.dashboardPort).trim() !== '') {
+                    const nextPort = Number(body.dashboardPort);
+                    if (!Number.isFinite(nextPort) || nextPort < 1 || nextPort > 65535) {
+                        return sendJson(res, 400, { ok: false, error: 'رقم البورت يجب أن يكون بين 1 و 65535' });
+                    }
+                    patch.dashboardPort = nextPort;
+                    if (nextPort !== Number(prev.dashboardPort || 3000)) requiresRestart = true;
+                }
+
+                saveConfig(patch);
+                return sendJson(res, 200, {
+                    ok: true,
+                    settings: getSanitizedConfig(),
+                    requiresRestart,
+                    message: requiresRestart
+                        ? '✅ تم حفظ الإعدادات بنجاح. ملاحظة: تغييرات التوكن أو البورت/اللوحة تتطلب إعادة تشغيل البوت (pm2 restart).'
+                        : '✅ تم حفظ الإعدادات وتطبيقها فوراً بنجاح!',
                 });
             }
 

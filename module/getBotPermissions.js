@@ -1,6 +1,5 @@
-import fs from 'fs-extra';
-import path from 'path';
 import error_handling from './error_handling.js';
+import { loadConfig, saveConfig } from './configStore.js';
 
 let cachedBotInfo = null;
 
@@ -17,17 +16,14 @@ export default async function getBotPermissions(client, chatId, type) {
     }
 
     if (!cachedBotInfo) {
-        const __dirname = path.resolve();
-        const configPath = path.join(__dirname, './config.json');
-        const config = await fs.readJson(configPath).catch(() => ({}));
+        const config = loadConfig();
         if (config?.botInfo?.id) {
             cachedBotInfo = config.botInfo;
         } else if (client?.botInfo?.id) {
             cachedBotInfo = client.botInfo;
         } else if (client?.telegram) {
             cachedBotInfo = await client.telegram.getMe();
-            config.botInfo = cachedBotInfo;
-            await fs.writeJson(configPath, config).catch(() => {});
+            saveConfig({ botInfo: cachedBotInfo });
         }
     }
 

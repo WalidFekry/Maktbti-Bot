@@ -4,3 +4,5 @@ database
 yarn.lock
 output
 .cache
+config.json
+.maktbti-settings.json

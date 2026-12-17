@@ -8,6 +8,7 @@
   "type": "module",
   "scripts": {
     "start": "node index.js",
+    "setup": "node index.js --setup",
     "dev": "nodemon --exec node index.js --ignore database"
   },
   "keywords": [

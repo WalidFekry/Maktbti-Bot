@@ -6,9 +6,9 @@ import escapeHtml from '../module/escapeHtml.js';
 import getPuppeteerLaunchOptions from '../module/puppeteerConfig.js';
 import { safeEditOrReply } from '../module/uiHelpers.js';
 import { getEffectiveFooterName } from '../module/userPrefs.js';
+import { loadConfig } from '../module/configStore.js';
 
 const __dirname = path.resolve();
-const config = fs.readJSONSync(path.join(__dirname, './config.json'));
 export const Names_Of_Allah = fs.readJsonSync(path.join(__dirname, './files/json/Names_Of_Allah.json'));
 
 export function buildNameDevotionText(item, idx) {
@@ -32,9 +32,9 @@ export default async (client, Markup) => {
     ];
     const but_2 = [Markup.button.callback('الرجوع للقائمة الرئيسية 🏠', 'start')];
     const button = Markup.inlineKeyboard([but_1, but_2]);
-    const puppeteerConfig = getPuppeteerLaunchOptions(config?.executablePath);
 
     client.action("Names_Of_Allah", async (ctx) => {
+        const puppeteerConfig = getPuppeteerLaunchOptions(loadConfig()?.executablePath);
         const random = Names_Of_Allah[Math.floor(Math.random() * Names_Of_Allah.length)];
         let message = `<b>الإسم: ${random.name}</b>\n\n`;
         message += `المعنى: ${random.text}\n\n`;

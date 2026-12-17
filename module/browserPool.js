@@ -1,10 +1,6 @@
-import fs from 'fs-extra';
-import path from 'path';
 import puppeteer from 'puppeteer';
 import getPuppeteerLaunchOptions from './puppeteerConfig.js';
-
-const __dirname = path.resolve();
-const config = fs.readJSONSync(path.join(__dirname, './config.json'));
+import { loadConfig, onConfigChanged } from './configStore.js';
 
 const MAX_CONCURRENT_PAGES = 1;
 const MAX_QUEUE_SIZE = 25;
@@ -43,7 +39,7 @@ async function getBrowser(executablePath) {
         return launchPromise;
     }
 
-    const opts = getPuppeteerLaunchOptions(executablePath ?? config?.executablePath);
+    const opts = getPuppeteerLaunchOptions(executablePath ?? loadConfig()?.executablePath);
     launchPromise = puppeteer
         .launch(opts)
         .then((browser) => {
@@ -131,3 +127,9 @@ export async function closeBrowserPool() {
         try { await browser.close(); } catch { /* ignore */ }
     }
 }
+
+onConfigChanged((_next, patch) => {
+    if (patch && 'executablePath' in patch) {
+        closeBrowserPool().catch(() => {});
+    }
+});
