@@ -3,6 +3,7 @@ import path from 'path';
 import { isDeadChatError } from './broadcastUtils.js';
 import { removeDeadChat } from './database_telegram.js';
 import { invalidateDatabaseCache } from './get_database_telegram.js';
+import { recordRuntimeError } from './healthMonitor.js';
 
 export function redactSecrets(input) {
     if (!input) return '';
@@ -57,6 +58,7 @@ export default async (error, client) => {
         else {
             const method = error.on?.method || 'unknown';
             console.error(`❌ TelegramError [${error.response.error_code}] on ${method} (${chatId ?? '-'}): ${redactSecrets(desc)}`);
+            recordRuntimeError(`Telegram:${method}`, desc);
         }
     } else if (
         error?.code === 'ECONNRESET' ||
@@ -67,5 +69,6 @@ export default async (error, client) => {
         console.warn(`⚠️ Transient network error (${error.code}): ${redactSecrets(error.message)}`);
     } else {
         console.error('❌ App Error:', redactSecrets(error?.message || String(error)));
+        recordRuntimeError('AppError', error);
     }
 };

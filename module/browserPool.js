@@ -1,6 +1,7 @@
 import puppeteer from 'puppeteer';
 import getPuppeteerLaunchOptions from './puppeteerConfig.js';
 import { loadConfig, onConfigChanged } from './configStore.js';
+import { reportCriticalError } from './healthMonitor.js';
 
 const MAX_CONCURRENT_PAGES = 1;
 const MAX_QUEUE_SIZE = 25;
@@ -50,6 +51,10 @@ async function getBrowser(executablePath) {
                 }
             });
             return browser;
+        })
+        .catch((err) => {
+            reportCriticalError('Chromium / Puppeteer Launch', err, 30 * 60 * 1000);
+            throw err;
         })
         .finally(() => {
             launchPromise = null;

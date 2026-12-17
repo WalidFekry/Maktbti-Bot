@@ -1,5 +1,15 @@
 import { saveChatFromCtx } from '../module/database_telegram.js';
 import { readChatRecord } from '../module/userPrefs.js';
+import { safeEditOrReply } from '../module/uiHelpers.js';
+
+export function buildAddToChatLinks(ctx) {
+    const botUser = ctx?.botInfo?.username || 'maktbti_bot';
+    return {
+        botUser,
+        addGroupUrl: `https://t.me/${botUser}?startgroup=true&admin=post_messages+delete_messages`,
+        addChannelUrl: `https://t.me/${botUser}?startchannel=true&admin=post_messages+edit_messages+delete_messages`,
+    };
+}
 
 export const DEFAULT_SHARE_TEXT =
     '🌿 أنصحك بتجربة بوت مكتبتي | Maktbti\n' +
@@ -74,8 +84,13 @@ export async function sendShareMessage(ctx, client, Markup) {
         message += `\n${getReferralStatusLine(referrals)}`;
     }
 
+    const addLinks = buildAddToChatLinks(ctx);
     const keyboard = Markup.inlineKeyboard([
         ...buildSocialShareRows(Markup, links),
+        [
+            Markup.button.url('➕ أضف لمجموعتك 👥', addLinks.addGroupUrl),
+            Markup.button.url('➕ أضف لقناتك 📢', addLinks.addChannelUrl),
+        ],
         [
             Markup.button.switchToChat('⚡ مشاركة آية أو حديث في محادثة', ''),
             Markup.button.callback('💝 إهداء ذكر / صدقة جارية', 'sadaqah_card'),
@@ -98,5 +113,30 @@ export default async function shareButton(client, Markup) {
     client.action('share', async (ctx) => {
         await ctx.answerCbQuery().catch(() => {});
         await sendShareMessage(ctx, client, Markup);
+    });
+
+    client.action('add_to_chat', async (ctx) => {
+        await ctx.answerCbQuery().catch(() => {});
+        await saveChatFromCtx(ctx, client);
+        const { addGroupUrl, addChannelUrl } = buildAddToChatLinks(ctx);
+        const message =
+            `<b>➕ أضف بوت مكتبتي إلى قناتك أو مجموعتك بضغطة واحدة 🌿</b>\n\n` +
+            `اجعل قناتك أو مجموعتك صدقة جارية تنشر الخير تلقائياً كل يوم:\n` +
+            `• ☀️ أذكار الصباح والمساء وآيات قرآنية بالتفسير الميسّر\n` +
+            `• 📜 أحاديث صحيحة، قصص وعبر، وتقويم هجري يومي\n` +
+            `• ⁉️ مسابقات دينية تفاعلية وتذكير بسنن الجمعة والصيام\n` +
+            `• ⚙️ يمكنك تخصيص أو إيقاف النشر في أي وقت بإرسال كلمة <code>تعطيل</code>\n\n` +
+            `اختر من الأسفل لإضافة البوت مباشرة بصلاحيات النشر الجاهزة ⬇️:`;
+
+        const keyboard = Markup.inlineKeyboard([
+            [Markup.button.url('📢 أضف البوت لقناتك (بصلاحية النشر)', addChannelUrl)],
+            [Markup.button.url('👥 أضف البوت لمجموعتك', addGroupUrl)],
+            [
+                Markup.button.callback('مشاركة البوت 🔃', 'share'),
+                Markup.button.callback('القائمة الرئيسية 🏠', 'start'),
+            ],
+        ]);
+
+        await safeEditOrReply(ctx, message, keyboard, { disable_web_page_preview: true });
     });
 }

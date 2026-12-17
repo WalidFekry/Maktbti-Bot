@@ -17,6 +17,7 @@ import { installLogBuffer } from './module/logBuffer.js';
 import { isBlockedUser } from './module/blocklist.js';
 import { runInteractiveInstaller } from './module/installer.js';
 import { loadConfig } from './module/configStore.js';
+import { startHealthMonitor, reportCriticalError } from './module/healthMonitor.js';
 import startDashboard from './dashboard/server.js';
 
 installLogBuffer();
@@ -74,6 +75,7 @@ async function teleAltaqwaa() {
 
     const liveConfig = loadConfig();
     const dashboardServer = liveConfig?.dashboardEnabled === false ? null : startDashboard(client, liveConfig);
+    const healthMonitorInterval = startHealthMonitor(client);
 
     // ابدأ التطبيق
 
@@ -89,6 +91,7 @@ async function teleAltaqwaa() {
 
     const shutdown = async (signal) => {
         if (schedulerInterval) clearInterval(schedulerInterval);
+        if (healthMonitorInterval) clearInterval(healthMonitorInterval);
         if (dashboardServer) dashboardServer.close();
         await closeBrowserPool();
         client.stop(signal);
@@ -101,10 +104,12 @@ async function teleAltaqwaa() {
 
 process.on('unhandledRejection', (reason) => {
     console.error('Unhandled Promise Rejection:', reason?.message || reason);
+    reportCriticalError('UnhandledRejection', reason);
 });
 
 process.on('uncaughtException', (err) => {
     console.error('Uncaught Exception:', err?.message || err);
+    reportCriticalError('UncaughtException', err);
 });
 
 await teleAltaqwaa().catch(e => console.error(e?.message || e));
