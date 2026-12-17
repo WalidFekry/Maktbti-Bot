@@ -492,6 +492,7 @@
           <div id="healthStatsBox" style="font-size:13px;line-height:1.9;margin-bottom:14px;color:var(--muted);">جاري الفحص...</div>
           <div class="row" style="flex-direction:column;align-items:stretch;gap:10px;">
             <button class="btn btn-primary" onclick="runDbCleanup()">🧹 فحص وتنظيف التالف</button>
+            <button class="btn btn-danger" id="btnClearDashboard" onclick="clearDashboardData()">🗑️ تنظيف بيانات الداشبورد (اللوج والسجلات)</button>
             <a class="btn btn-ghost" style="text-decoration:none;" href="/api/maintenance/backup-db">📦 تحميل فولدر الداتابيز بالكامل (ZIP)</a>
             <input id="dbZipInput" type="file" accept=".zip,application/zip" class="hidden" onchange="restoreDbZip(this)" />
             <button class="btn btn-warn" id="btnRestoreDb" onclick="document.getElementById('dbZipInput').click()">📤 رفع واستعادة فولدر الداتابيز (ZIP)</button>
@@ -1400,6 +1401,23 @@ async function revokeOtherSessions() {
   const r = await api('/api/security/revoke-others', { method: 'POST' });
   toast('🛡️ ' + r.message);
   loadMaintenance();
+}
+
+async function clearDashboardData() {
+  if (!confirm('تنظيف جميع بيانات الداشبورد (اللوج المباشر، سجل البث، سجل الدخول، إحصائيات النمو، القوالب، والبث المجدول)؟\n\nلن يتم مسح أي مستخدمين أو قنوات أو إعدادات البوت.')) return;
+  const btn = document.getElementById('btnClearDashboard');
+  if (btn) btn.disabled = true;
+  try {
+    const r = await api('/api/maintenance/clear-dashboard', { method: 'POST' });
+    toast(r.message || '✅ تم تنظيف بيانات الداشبورد');
+    const logsBox = document.getElementById('logsBox');
+    if (logsBox) logsBox.innerHTML = '<div class="log-line">No logs captured yet.</div>';
+    loadMaintenance();
+  } catch (e) {
+    toast(e.message, true);
+  } finally {
+    if (btn) btn.disabled = false;
+  }
 }
 
 // --- SCHEDULER ---

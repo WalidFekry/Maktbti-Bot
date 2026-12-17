@@ -55,3 +55,7 @@ export function installLogBuffer() {
 export function getRecentLogs(limit = 100) {
     return logRing.slice(-Math.min(limit, MAX_LOGS)).reverse();
 }
+
+export function clearLogs() {
+    logRing.length = 0;
+}

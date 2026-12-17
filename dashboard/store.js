@@ -151,3 +151,27 @@ export function recordLoginAudit({ ip, userAgent }) {
 export function getLoginAudit() {
     return readList(LOGIN_AUDIT_PATH);
 }
+
+// --- 5. Clear All Dashboard-Only Stored Data ---
+export function clearDashboardStore() {
+    const broadcastHistoryPath = path.join(__dirname, './database/_broadcast_history.json');
+    const targets = [
+        TEMPLATES_PATH,
+        SCHEDULED_BC_PATH,
+        METRICS_PATH,
+        LOGIN_AUDIT_PATH,
+        broadcastHistoryPath,
+    ];
+    let clearedFiles = 0;
+    for (const filePath of targets) {
+        try {
+            if (fs.existsSync(filePath)) {
+                fs.writeJsonSync(filePath, [], { spaces: '\t' });
+                clearedFiles++;
+            }
+        } catch {
+            // ignore
+        }
+    }
+    return { clearedFiles };
+}

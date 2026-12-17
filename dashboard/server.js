@@ -24,7 +24,7 @@ import {
     subscribeBroadcastSSE,
     getBroadcastHistory,
 } from '../module/broadcastEngine.js';
-import { getRecentLogs } from '../module/logBuffer.js';
+import { getRecentLogs, clearLogs } from '../module/logBuffer.js';
 import { getTomorrowFastingReminder, getHijriParts } from '../module/smartCalendar.js';
 import { blockUser, unblockUser, getBlocklist, isBlockedUser } from '../module/blocklist.js';
 import {
@@ -39,6 +39,7 @@ import {
     getDailyMetrics,
     recordLoginAudit,
     getLoginAudit,
+    clearDashboardStore,
 } from './store.js';
 import escapeHtml from '../module/escapeHtml.js';
 
@@ -849,6 +850,15 @@ export default function startDashboard(client, config = {}) {
                     ok: true,
                     health,
                     message: `تم الفحص والتنظيف (حُذف ${health.removedCorrupt} ملف تالف و${health.removedOrphans} سجل مجتمعي غير مرتبط).`,
+                });
+            }
+            if (method === 'POST' && pathname === '/api/maintenance/clear-dashboard') {
+                clearLogs();
+                const { clearedFiles } = clearDashboardStore();
+                return sendJson(res, 200, {
+                    ok: true,
+                    clearedFiles,
+                    message: '✅ تم تنظيف جميع بيانات الداشبورد (اللوج، سجل البث، سجل الدخول، إحصائيات النمو، القوالب والبث المجدول) بنجاح.',
                 });
             }
             if (method === 'GET' && pathname === '/api/maintenance/backup-db') {
