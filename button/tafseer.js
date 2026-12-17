@@ -10,7 +10,12 @@ export default async (client, Markup) => {
         const __dirname = path.resolve();
         const TFSMouaser = await tafseerMouaser(path.join(__dirname, './tafseerMouaser.jpeg')).catch(e => console.log(e));
         if (!TFSMouaser?.buffer) return;
-        const but_1 = [Markup.button.callback('🔄', 'tafseer')];
+        const but_1 = TFSMouaser?.suraID && TFSMouaser?.ayahID
+            ? [
+                Markup.button.callback('🔄 آية أخرى', 'tafseer'),
+                Markup.button.callback('📚 تفسير ابن كثير (مُفصّل)', `dtfs_ik_${TFSMouaser.suraID}_${TFSMouaser.ayahID}_0`),
+            ]
+            : [Markup.button.callback('🔄', 'tafseer')];
         const but_2 = [Markup.button.callback('الرجوع للقائمة الرئيسية 🏠', 'start')];
         const button = Markup.inlineKeyboard([but_1, but_2]);
         let message = `ـ ❁ …\n\n\nسورة <b>${TFSMouaser?.sura}</b> الآية: ${TFSMouaser?.ayahID}\n\n`

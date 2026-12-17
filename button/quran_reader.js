@@ -4,6 +4,7 @@ import { saveChatFromCtx } from '../module/database_telegram.js';
 import normalizeArabic from '../module/arabicNormalize.js';
 import { readChatRecord, updateChatRecord } from '../module/userPrefs.js';
 import { safeEditOrReply } from '../module/uiHelpers.js';
+import { renderDetailedTafsirView } from '../module/detailedTafsir.js';
 
 const __dirname = path.resolve();
 const quran = fs.readJsonSync(path.join(__dirname, './files/json/quran.json'));
@@ -53,6 +54,10 @@ export function renderVerseView(suraNo, ayaNo, Markup) {
 
     const rows = [];
     if (navRow.length) rows.push(navRow);
+    rows.push([
+        Markup.button.callback('📚 تفسير ابن كثير (مُفصّل)', `dtfs_ik_${sura.number}_${verse.id}_0`),
+        Markup.button.callback('📘 تفسير السعدي', `dtfs_sd_${sura.number}_${verse.id}_0`),
+    ]);
     rows.push([
         Markup.button.callback('🎨 تصميم بطاقة للآية', `card_from_${sura.number}_${verse.id}`),
         Markup.button.callback('⭐ حفظ في المفضلة', `fav_ayah_${sura.number}_${verse.id}`),
@@ -169,5 +174,17 @@ export default async function quranReaderButton(client, Markup) {
         await ctx.answerCbQuery(`📖 متابعة سورة ${bm.suraName} – آية ${bm.aya}`).catch(() => {});
         const view = renderVerseView(bm.sura, bm.aya, Markup);
         if (view) await safeEditOrReply(ctx, view.message, view.keyboard);
+    });
+
+    client.action(/^dtfs_(ik|sd|qt|tb)_(\d+)_(\d+)_(\d+)$/, async (ctx) => {
+        const [, bookKey, suraNo, ayaNo, pageIdx] = ctx.match;
+        await ctx.answerCbQuery('⏳ جاري تحميل التفسير المفصّل...').catch(() => {});
+        await saveChatFromCtx(ctx, client);
+
+        const view = await renderDetailedTafsirView(bookKey, Number(suraNo), Number(ayaNo), Number(pageIdx), Markup);
+        if (!view) {
+            return ctx.reply('⚠️ تعذر جلب التفسير المفصّل حالياً، يرجى المحاولة مرة أخرى بعد قليل.');
+        }
+        await safeEditOrReply(ctx, view.message, view.keyboard);
     });
 }
