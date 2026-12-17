@@ -290,8 +290,8 @@ export default function startDashboard(client, config = {}) {
             const pathname = urlObj.pathname;
             const method = req.method || 'GET';
 
-            // --- Static Frontend ---
-            if (method === 'GET' && (pathname === '/' || pathname === '/index.html')) {
+            // --- Static Frontend (handles /, /index.html, /index.php from Apache DirectoryIndex, and SPA routes) ---
+            if (method === 'GET' && !pathname.startsWith('/api/')) {
                 const htmlPath = path.join(PUBLIC_DIR, 'index.html');
                 if (!fs.existsSync(htmlPath)) {
                     res.writeHead(404);
