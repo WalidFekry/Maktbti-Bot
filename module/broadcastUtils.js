@@ -10,6 +10,9 @@ export function sleep(ms) {
 export const DEAD_CHAT_ERROR_PATTERNS = [
     'bot was blocked',
     'user is deactivated',
+    "bot can't initiate conversation with a user",
+    'USER_BOT_TO_BOT_DISABLED',
+    'user is a bot',
     'chat not found',
     'bot was kicked',
     'need administrator rights',

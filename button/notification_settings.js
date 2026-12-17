@@ -63,6 +63,7 @@ export function isInQuietHours(user, now = new Date()) {
 
 export function isSubscribed(user, topicKey) {
     if (user?.evenPost === false) return false;
+    if (user?.permissions?.canSendMessages === false) return false;
     if (user?.subscriptions && typeof user.subscriptions[topicKey] === 'boolean') {
         return user.subscriptions[topicKey];
     }

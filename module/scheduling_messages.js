@@ -248,7 +248,7 @@ async function sendPollWithRetry(client, user, quizData, markup, attempt = 1, ra
       return sendPollWithRetry(client, user, quizData, markup, attempt + 1, rateLimitState, forceAnonymous);
     }
 
-    if ((code === 504 || desc.includes("Timeout")) && attempt < 5) {
+    if ((code === 504 || code === 502 || desc.includes("Timeout") || err.code === "ETIMEDOUT" || err.code === "ECONNRESET") && attempt < 5) {
       await sleep(3000);
       return sendPollWithRetry(client, user, quizData, markup, attempt + 1, rateLimitState, forceAnonymous);
     }

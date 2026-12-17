@@ -29,7 +29,7 @@ async function sendWithRetry(client, method, chatId, payload, attempt = 1, rateL
       return sendWithRetry(client, method, chatId, payload, attempt + 1, rateLimitState);
     }
 
-    if ((code === 504 || code === 502 || desc.includes("Timeout")) && attempt < 4) {
+    if ((code === 504 || code === 502 || desc.includes("Timeout") || error.code === "ETIMEDOUT" || error.code === "ECONNRESET") && attempt < 4) {
       await sleep(3000);
       return sendWithRetry(client, method, chatId, payload, attempt + 1, rateLimitState);
     }

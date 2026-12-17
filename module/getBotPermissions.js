@@ -2,40 +2,55 @@ import fs from 'fs-extra';
 import path from 'path';
 import error_handling from './error_handling.js';
 
+let cachedBotInfo = null;
+
 export default async function getBotPermissions(client, chatId, type) {
-    const __dirname = path.resolve();
-    const configPath = path.join(__dirname, './config.json');
-    const config = await fs.readJson(configPath).catch(() => ({}));
-
-    let botInfo = config?.botInfo;
-
-    if (!botInfo) {
-        botInfo = await client.telegram.getMe();
-        config.botInfo = botInfo;
-        await fs.writeJson(configPath, config);
+    // في المحادثات الخاصة البوت يملك دائماً صلاحية الإرسال دون الحاجة لاستدعاء getChatMember عبر الشبكة
+    if (type === 'private') {
+        return {
+            canStatus: 'member',
+            canSendMessages: true,
+            candDeleteMessages: false,
+            candRestrict_Members: false,
+            candEditMessages: false,
+        };
     }
 
-    // استخدم خاصية `getChatMember` للحصول على معلومات البوت في القروب
-    const botMember = await client.telegram.getChatMember(chatId, botInfo?.id).catch(async error => {
+    if (!cachedBotInfo) {
+        const __dirname = path.resolve();
+        const configPath = path.join(__dirname, './config.json');
+        const config = await fs.readJson(configPath).catch(() => ({}));
+        if (config?.botInfo?.id) {
+            cachedBotInfo = config.botInfo;
+        } else if (client?.botInfo?.id) {
+            cachedBotInfo = client.botInfo;
+        } else if (client?.telegram) {
+            cachedBotInfo = await client.telegram.getMe();
+            config.botInfo = cachedBotInfo;
+            await fs.writeJson(configPath, config).catch(() => {});
+        }
+    }
+
+    const botMember = await client?.telegram?.getChatMember(chatId, cachedBotInfo?.id).catch(async (error) => {
         await error_handling(error, client);
+        return null;
     });
 
-    // تحديد حالتك في المجموعة عضو او مشرف  member | administrator
     const canStatus = botMember?.status;
-    // يحدد ما إذا كان يمكن للمستخدم إرسال رسائل في القناة أو المجموعة. 
-    const canSendMessages = type === 'channel' ? botMember?.can_post_messages : true;
-    // يحدد ما إذا كان يمكن للمستخدم حذف الرسائل في القناة أو المجموعة. 
-    const candDeleteMessages = botMember?.can_delete_messages;
-    // يحدد ما إذا كان يمكن للمستخدم تقييد أعضاء القناة أو المجموعة، مثل حظرهم أو تقييدهم من إرسال الرسائل. 
-    const candRestrict_Members = botMember?.can_restrict_members;
-    // يحدد ما إذا كان يمكن للمستخدم تعديل الرسائل التي تم إرسالها في القناة أو المجموعة. 
-    const candEditMessages = botMember?.can_edit_messages;
+    let canSendMessages = false;
+    if (botMember && canStatus !== 'left' && canStatus !== 'kicked') {
+        if (type === 'channel') {
+            canSendMessages = canStatus === 'administrator' && Boolean(botMember?.can_post_messages);
+        } else {
+            canSendMessages = botMember?.can_send_messages !== false;
+        }
+    }
 
     return {
         canStatus,
         canSendMessages,
-        candDeleteMessages,
-        candRestrict_Members,
-        candEditMessages,
+        candDeleteMessages: Boolean(botMember?.can_delete_messages),
+        candRestrict_Members: Boolean(botMember?.can_restrict_members),
+        candEditMessages: Boolean(botMember?.can_edit_messages),
     };
 }

@@ -31,6 +31,7 @@ function trackPoll(pollId, correctOptionId) {
 }
 
 function recordQuizAnswer(user, isCorrect) {
+    if (user?.is_bot) return;
     const userId = user?.id;
     if (userId === undefined || userId === null || !/^-?\d+$/.test(String(userId))) return;
     const dbPath = path.join(__dirname, `./database/${userId}.json`);
@@ -41,6 +42,8 @@ function recordQuizAnswer(user, isCorrect) {
               username: user?.username,
               name: getDisplayName(user),
               type: 'private',
+              evenPost: false,
+              quizOnly: true,
               permissions: {},
           };
 
