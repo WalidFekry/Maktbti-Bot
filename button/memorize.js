@@ -108,6 +108,12 @@ function renderChunkView(suraNo, startAya, mode, chunkSize, Markup) {
         [Markup.button.callback('✅ أتقنت المقطع (انتقل للتالي + جدولة مراجعة)', `mem_master_${sura.number}_${safeStart}_${endAya}`)],
     ];
 
+    // أزرار الاستماع المباشر لكل آية في المقطع الحالي (للمساعدة على الحفظ الصحيح)
+    const audioRow = slice.map((v) => Markup.button.callback(`🔊 آية ${v.id}`, `ayhaud_cur_${sura.number}_${v.id}`));
+    for (let i = 0; i < audioRow.length; i += 3) {
+        rows.push(audioRow.slice(i, i + 3));
+    }
+
     const nav = [];
     if (safeStart > 1) nav.push(Markup.button.callback('➡️ المقطع السابق', `mem_study_${sura.number}_${Math.max(1, safeStart - chunkSize)}`));
     if (endAya < verses.length) nav.push(Markup.button.callback('المقطع التالي ⬅️', `mem_study_${sura.number}_${endAya + 1}`));

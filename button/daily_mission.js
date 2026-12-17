@@ -185,13 +185,14 @@ export default async function dailyMissionButton(client, Markup) {
 
         const keyboard = Markup.inlineKeyboard([
             [
+                Markup.button.callback('📊 بطاقة حصادك الشهري', 'monthly_wrapped'),
                 Markup.button.callback('🎨 بطاقة إنجازي', 'weekly_achievement_card'),
-                Markup.button.callback('📊 حصاد الأسبوع', 'weekly_digest'),
             ],
             [
+                Markup.button.callback('📅 حصاد الأسبوع', 'weekly_digest'),
                 Markup.button.callback('🎯 المهمة اليومية', 'daily_mission'),
-                Markup.button.callback('📤 ادعُ أصدقاءك (وسام)', 'share'),
             ],
+            [Markup.button.callback('📤 ادعُ أصدقاءك (وسام)', 'share')],
             [Markup.button.callback('الرجوع للقائمة الرئيسية 🏠', 'start')],
         ]);
 

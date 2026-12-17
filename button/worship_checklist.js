@@ -1,8 +1,10 @@
 import { saveChatFromCtx } from '../module/database_telegram.js';
-import { readChatRecord, updateChatRecord } from '../module/userPrefs.js';
+import { readChatRecord, updateChatRecord, getDisplayName } from '../module/userPrefs.js';
 import { getTodayStr, computeNextStreak, buildProgressBar, safeEditOrReply } from '../module/uiHelpers.js';
 import escapeHtml from '../module/escapeHtml.js';
 import { kinshipList as kinshipItems } from './islamic_learning.js';
+import { checkCardRateLimit, generateWrappedCard } from '../module/cardStudio.js';
+import { getHijriParts } from '../module/smartCalendar.js';
 
 const CHECKLIST_ITEMS = [
     { key: 'fajr', label: 'صلاة الفجر' },
@@ -55,6 +57,7 @@ function renderWorshipHub(Markup) {
             Markup.button.callback('🤝 صلة الرحم والصدقة الخفية', 'kinship_deed'),
             Markup.button.callback('📊 حصاد الأسبوع الإيماني', 'weekly_digest'),
         ],
+        [Markup.button.callback('🎨 بطاقة حصادك الشهري (صورة للمشاركة)', 'monthly_wrapped')],
         [
             Markup.button.callback('📤 شارك البوت (صدقة جارية)', 'share'),
             Markup.button.callback('القائمة الرئيسية 🏠', 'start'),
@@ -279,5 +282,57 @@ export default async function worshipChecklistButton(client, Markup) {
         await ctx.answerCbQuery('🌿 بارك الله فيك وتقبّل الله منك!').catch(() => {});
         const { message, keyboard } = renderKinshipView(Number(ctx.match[1]), updated || {}, Markup);
         await safeEditOrReply(ctx, message, keyboard);
+    });
+
+    client.action('monthly_wrapped', async (ctx) => {
+        if (!checkCardRateLimit(ctx?.from?.id || ctx?.chat?.id)) {
+            return ctx
+                .answerCbQuery('⏳ وصلت للحد الأقصى لتصميم البطاقات (5 في الساعة)، حاول لاحقاً.', { show_alert: true })
+                .catch(() => {});
+        }
+        await ctx.answerCbQuery('🎨 جاري تصميم بطاقة حصادك الشهري...').catch(() => {});
+        await saveChatFromCtx(ctx, client);
+
+        const record = readChatRecord(ctx?.chat?.id) || {};
+        const hijri = getHijriParts(new Date(), record?.hijriOffset || 0);
+        const periodLabel = `حصاد شهر ${hijri.monthName} ${hijri.year} هـ`;
+        const userName = getDisplayName(ctx);
+
+        const res = await generateWrappedCard({
+            userName,
+            periodLabel,
+            stats: {
+                tasbeehTotal: record?.tasbeeh?.total || 0,
+                fastingCount: record?.fasting?.count || 0,
+                memorizedCount: record?.memorize?.memorizedCount || 0,
+                khatmaStep: record?.khatma?.currentStep || 0,
+                fullWorshipDays: record?.worshipLog?.fullDays || 0,
+                quizScore: record?.quizStats?.score || 0,
+            },
+        });
+
+        if (!res?.success || !res?.buffer) {
+            return ctx.reply('⚠️ تعذر إنشاء بطاقة الحصاد حالياً، يرجى المحاولة بعد قليل.');
+        }
+
+        const keyboard = Markup.inlineKeyboard([
+            [
+                Markup.button.callback('🏅 أوسمتي وإنجازاتي', 'my_achievements'),
+                Markup.button.callback('📤 شارك البوت', 'share'),
+            ],
+            [Markup.button.callback('الرجوع للقائمة الرئيسية 🏠', 'start')],
+        ]);
+
+        await ctx.replyWithPhoto(
+            { source: res.buffer, filename: 'maktbti_wrapped.jpg' },
+            {
+                caption:
+                    `📊 <b>${escapeHtml(periodLabel)} — ${escapeHtml(userName)}</b>\n\n` +
+                    `🌿 شارك بطاقة إنجازك مع أهلك وأصدقائك لتحفيزهم على الطاعة!\n` +
+                    `#بوت_مكتبتي | @${ctx?.botInfo?.username || 'maktbti_bot'}`,
+                parse_mode: 'HTML',
+                reply_markup: keyboard.reply_markup,
+            }
+        );
     });
 }

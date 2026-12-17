@@ -5,6 +5,7 @@ import normalizeArabic from '../module/arabicNormalize.js';
 import { readChatRecord, updateChatRecord } from '../module/userPrefs.js';
 import { safeEditOrReply } from '../module/uiHelpers.js';
 import { renderDetailedTafsirView } from '../module/detailedTafsir.js';
+import { sendAyahAudio } from '../module/ayahAudio.js';
 
 const __dirname = path.resolve();
 const quran = fs.readJsonSync(path.join(__dirname, './files/json/quran.json'));
@@ -55,21 +56,22 @@ export function renderVerseView(suraNo, ayaNo, Markup) {
     const rows = [];
     if (navRow.length) rows.push(navRow);
     rows.push([
+        Markup.button.callback('🔊 استمع للآية', `ayhaud_cur_${sura.number}_${verse.id}`),
         Markup.button.callback('📚 تفسير ابن كثير (مُفصّل)', `dtfs_ik_${sura.number}_${verse.id}_0`),
+    ]);
+    rows.push([
         Markup.button.callback('📘 تفسير السعدي', `dtfs_sd_${sura.number}_${verse.id}_0`),
-    ]);
-    rows.push([
         Markup.button.callback('🎨 تصميم بطاقة للآية', `card_from_${sura.number}_${verse.id}`),
+    ]);
+    rows.push([
         Markup.button.callback('⭐ حفظ في المفضلة', `fav_ayah_${sura.number}_${verse.id}`),
-    ]);
-    rows.push([
         Markup.button.callback('🔖 حفظ موضع القراءة', `qread_bm_${sura.number}_${verse.id}`),
-        Markup.button.callback('📖 أكمل من الفاصل', 'qread_resume'),
     ]);
     rows.push([
+        Markup.button.callback('📖 أكمل من الفاصل', 'qread_resume'),
         Markup.button.callback('📌 مقاصد السورة', `surah_ov_${sura.number}`),
-        Markup.button.callback('🔍 بحث جديد', 'quran_reader'),
     ]);
+    rows.push([Markup.button.callback('🔍 بحث جديد', 'quran_reader')]);
     rows.push([Markup.button.callback('الرجوع للقائمة الرئيسية 🏠', 'start')]);
 
     return { message: message.slice(0, 4090), keyboard: Markup.inlineKeyboard(rows) };
@@ -186,5 +188,17 @@ export default async function quranReaderButton(client, Markup) {
             return ctx.reply('⚠️ تعذر جلب التفسير المفصّل حالياً، يرجى المحاولة مرة أخرى بعد قليل.');
         }
         await safeEditOrReply(ctx, view.message, view.keyboard);
+    });
+
+    client.action(/^ayhaud_(cur|af|hs|mn|ab)_(\d+)_(\d+)$/, async (ctx) => {
+        const [, reciterKey, suraNo, ayaNo] = ctx.match;
+        await ctx.answerCbQuery('🔊 جاري إرسال تلاوة الآية...').catch(() => {});
+        await saveChatFromCtx(ctx, client);
+        try {
+            const ok = await sendAyahAudio(ctx, Number(suraNo), Number(ayaNo), reciterKey, Markup);
+            if (!ok) await ctx.reply('⚠️ تعذر العثور على الآية المطلوبة.');
+        } catch {
+            await ctx.reply('⚠️ تعذر إرسال التلاوة الصوتية حالياً، يرجى المحاولة بعد قليل.');
+        }
     });
 }
