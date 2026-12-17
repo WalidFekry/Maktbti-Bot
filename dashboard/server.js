@@ -5,7 +5,8 @@ import fs from 'fs-extra';
 import path from 'path';
 import axios from 'axios';
 import { DEFAULT_ADMIN_ID } from '../module/auth.js';
-import get_database_telegram from '../module/get_database_telegram.js';
+import get_database_telegram, { invalidateDatabaseCache } from '../module/get_database_telegram.js';
+import { createZipBuffer, extractZipBuffer } from '../module/zipUtils.js';
 import { removeDeadChat } from '../module/database_telegram.js';
 import { readChatRecord, updateChatRecord } from '../module/userPrefs.js';
 import { NOTIFICATION_TOPICS, isSubscribed } from '../button/notification_settings.js';
@@ -47,6 +48,7 @@ const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const OTP_TTL_MS = 5 * 60 * 1000;
 const MAX_BODY_BYTES = 1024 * 1024; // 1 MB default
 const MAX_UPLOAD_BODY_BYTES = 22 * 1024 * 1024; // 22 MB for base64 media upload (~15 MB file)
+const MAX_ZIP_RESTORE_BYTES = 60 * 1024 * 1024; // 60 MB max raw database ZIP restore
 
 const CONTENT_DATASETS = {
     stories: { file: './files/json/stories.json', label: 'القصص الإسلامية', mode: 'objects' },
@@ -154,6 +156,24 @@ function safeCompareOtp(a, b) {
     return crypto.timingSafeEqual(bufA, bufB);
 }
 
+function readRawBody(req, maxBytes = MAX_ZIP_RESTORE_BYTES) {
+    return new Promise((resolve, reject) => {
+        let size = 0;
+        const chunks = [];
+        req.on('data', (chunk) => {
+            size += chunk.length;
+            if (size > maxBytes) {
+                reject(new Error('PAYLOAD_TOO_LARGE'));
+                req.destroy();
+                return;
+            }
+            chunks.push(chunk);
+        });
+        req.on('end', () => resolve(Buffer.concat(chunks)));
+        req.on('error', reject);
+    });
+}
+
 function buildInlineMarkup(buttons) {
     if (!Array.isArray(buttons) || !buttons.length) return undefined;
     const rows = buttons
@@ -165,11 +185,6 @@ function buildInlineMarkup(buttons) {
                 : { text: String(b.text).slice(0, 60), callback_data: String(b.callback_data).trim() },
         ]);
     return rows.length ? { inline_keyboard: rows } : undefined;
-}
-
-function csvCell(v) {
-    const s = String(v ?? '').replace(/"/g, '""');
-    return `"${s}"`;
 }
 
 async function resolveBroadcastAudience(target, targetId) {
@@ -804,87 +819,84 @@ export default function startDashboard(client, config = {}) {
                 return sendJson(res, 200, unblockUser(blkDel[1]));
             }
 
-            // --- Maintenance, Health & Backup (#5) ---
+            // --- Maintenance: Health, Cleanup, Full Database ZIP Download & Restore ---
             if (method === 'GET' && pathname === '/api/maintenance/health') {
                 const health = await scanDbHealth(false);
                 return sendJson(res, 200, { ok: true, health });
             }
             if (method === 'POST' && pathname === '/api/maintenance/cleanup') {
                 const health = await scanDbHealth(true);
+                invalidateDatabaseCache();
                 return sendJson(res, 200, { ok: true, health, message: `تم الفحص والتنظيف (حُذف ${health.removedCorrupt} ملف تالف).` });
             }
-            if (method === 'GET' && pathname === '/api/maintenance/backup') {
-                const readOpt = (rel) => {
-                    const p = path.join(__dirname, rel);
-                    try { return fs.existsSync(p) ? fs.readJsonSync(p) : null; } catch { return null; }
-                };
-                const bundle = {
-                    exportedAt: new Date().toISOString(),
-                    schedulerState: readOpt('./database/_scheduler_state.json'),
-                    broadcastHistory: readOpt('./database/_broadcast_history.json'),
-                    templates: readOpt('./database/_broadcast_templates.json'),
-                    scheduledBroadcasts: readOpt('./database/_scheduled_broadcasts.json'),
-                    groupKhatmas: readOpt('./database/_group_khatmas.json'),
-                    sadaqahLinks: readOpt('./database/_sadaqah_links.json'),
-                    blocklist: readOpt('./database/_blocklist.json'),
-                    dailyMetrics: readOpt('./database/_daily_metrics.json'),
-                };
+            if (method === 'GET' && pathname === '/api/maintenance/backup-db') {
+                const dbDir = path.join(__dirname, './database');
+                const names = (await fs.promises.readdir(dbDir).catch(() => []))
+                    .filter((f) => f.endsWith('.json'));
+                const zipEntries = [];
+                for (let i = 0; i < names.length; i += 150) {
+                    const chunk = names.slice(i, i + 150);
+                    const loaded = await Promise.all(
+                        chunk.map(async (name) => {
+                            try {
+                                const data = await fs.promises.readFile(path.join(dbDir, name));
+                                return { name, data };
+                            } catch {
+                                return null;
+                            }
+                        })
+                    );
+                    for (const item of loaded) {
+                        if (item) zipEntries.push(item);
+                    }
+                }
+                const zipBuf = createZipBuffer(zipEntries);
                 const dateStr = new Date().toISOString().slice(0, 10);
                 setSecurityHeaders(res);
                 res.writeHead(200, {
-                    'Content-Type': 'application/json; charset=utf-8',
-                    'Content-Disposition': `attachment; filename="maktbti-backup-${dateStr}.json"`,
+                    'Content-Type': 'application/zip',
+                    'Content-Disposition': `attachment; filename="maktbti-database-${dateStr}.zip"`,
+                    'Content-Length': zipBuf.length,
                 });
-                return res.end(JSON.stringify(bundle, null, 2));
+                return res.end(zipBuf);
             }
+            if (method === 'POST' && pathname === '/api/maintenance/restore-db') {
+                const rawZip = await readRawBody(req, MAX_ZIP_RESTORE_BYTES);
+                const entries = extractZipBuffer(rawZip);
+                const dbDir = path.join(__dirname, './database');
+                await fs.ensureDir(dbDir);
 
-            // --- Export CSV (#9) ---
-            if (method === 'GET' && pathname.startsWith('/api/export/')) {
-                const kind = pathname.replace('/api/export/', '');
-                const dateStr = new Date().toISOString().slice(0, 10);
-                let csv = '\uFEFF'; // UTF-8 BOM for Arabic Excel support
+                // Strictly allow only flat valid chat IDs (-100123.json / 12345.json) or internal _state.json files
+                const SAFE_DB_FILE_RE = /^(-?\d+|_[a-z0-9_]+)\.json$/i;
+                let restored = 0;
+                let skipped = 0;
 
-                if (kind === 'users') {
-                    const typeFilter = urlObj.searchParams.get('type') || 'all';
-                    const all = await get_database_telegram('all', { maxAgeMs: 60 * 1000 });
-                    const rows = typeFilter === 'all' ? all : all.filter((u) => u?.type === typeFilter);
-                    csv += 'ID,Name,Username,Type,EvenPost,City,Tasbeeh,QuizScore,KhatmaStep,FastingDays\n';
-                    for (const u of rows) {
-                        csv += [
-                            u.id, u.name || '', u.username || '', u.type || '',
-                            u.evenPost !== false, u.prayerCity || '',
-                            u?.tasbeeh?.total || 0, u?.quizStats?.score || 0,
-                            u?.khatma?.currentStep || 0, u?.fasting?.count || 0,
-                        ].map(csvCell).join(',') + '\n';
-                    }
-                } else if (kind === 'broadcasts') {
-                    const hist = getBroadcastHistory();
-                    csv += 'ID,Label,Status,Total,Sent,Skipped,Failed,DurationSec,StartedAt\n';
-                    for (const h of hist) {
-                        csv += [h.id, h.label, h.status, h.total, h.sent, h.skipped, h.failed, h.durationSec || 0, h.startedAt || '']
-                            .map(csvCell).join(',') + '\n';
-                    }
-                } else if (kind === 'leaderboard') {
-                    const all = await get_database_telegram('all', { maxAgeMs: 60 * 1000 });
-                    const top = all
-                        .filter((u) => u?.quizStats?.score > 0 && !isBlockedUser(u.id))
-                        .sort((a, b) => b.quizStats.score - a.quizStats.score)
-                        .slice(0, 100);
-                    csv += 'Rank,ID,Name,Username,Score,BestStreak,Answered\n';
-                    top.forEach((u, i) => {
-                        csv += [i + 1, u.id, u.name || '', u.username || '', u.quizStats.score, u.quizStats.bestStreak || 0, u.quizStats.answered || 0]
-                            .map(csvCell).join(',') + '\n';
-                    });
-                } else {
-                    return sendJson(res, 404, { ok: false, error: 'نوع تصدير غير معروف' });
+                for (let i = 0; i < entries.length; i += 100) {
+                    const chunk = entries.slice(i, i + 100);
+                    await Promise.all(
+                        chunk.map(async (entry) => {
+                            const normalized = entry.name.replace(/\\/g, '/');
+                            if (normalized.includes('..')) { skipped++; return; }
+                            const baseName = path.posix.basename(normalized);
+                            if (!SAFE_DB_FILE_RE.test(baseName)) { skipped++; return; }
+                            try {
+                                JSON.parse(entry.data.toString('utf8'));
+                                await fs.promises.writeFile(path.join(dbDir, baseName), entry.data);
+                                restored++;
+                            } catch {
+                                skipped++;
+                            }
+                        })
+                    );
                 }
 
-                setSecurityHeaders(res);
-                res.writeHead(200, {
-                    'Content-Type': 'text/csv; charset=utf-8',
-                    'Content-Disposition': `attachment; filename="maktbti-${kind}-${dateStr}.csv"`,
+                invalidateDatabaseCache();
+                return sendJson(res, 200, {
+                    ok: true,
+                    restored,
+                    skipped,
+                    message: `تمت استعادة ${restored.toLocaleString('en-US')} ملف قاعدة بيانات بنجاح${skipped ? ` (تم تخطي ${skipped})` : ''}!`,
                 });
-                return res.end(csv);
             }
 
             // --- Security & Login Audit (#10) ---

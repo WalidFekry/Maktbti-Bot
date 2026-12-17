@@ -92,6 +92,11 @@ export default async function get_database_telegram(type, options = {}) {
  * @param {number} [maxAgeMs=300000]
  * @returns {Promise<{ total: number, supergroup: number, channel: number }>}
  */
+export function invalidateDatabaseCache() {
+    cachedAllUsers = null;
+    cachedAt = 0;
+}
+
 export async function getDatabaseStats(maxAgeMs = 5 * 60 * 1000) {
     const now = Date.now();
     if (maxAgeMs > 0 && cachedAllUsers && now - cachedAt < maxAgeMs) {

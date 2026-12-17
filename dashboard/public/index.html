@@ -378,7 +378,6 @@
             <option value="channel">القنوات</option>
           </select>
           <button class="btn btn-primary" onclick="loadUsers(1)">بحث</button>
-          <a class="btn btn-ghost btn-sm" style="text-decoration:none;" href="/api/export/users?type=all" target="_blank">📥 تصدير CSV</a>
         </div>
         <div class="table-wrap">
           <table>
@@ -488,19 +487,17 @@
     <section id="tab-maintenance" class="hidden">
       <div class="grid-2">
         <div class="card">
-          <h3>🧹 فحص وتنظيف قاعدة البيانات والنسخ الاحتياطي</h3>
+          <h3>🧹 الصيانة والنسخ الاحتياطي الكامل للداتابيز</h3>
           <div id="healthStatsBox" style="font-size:13px;line-height:1.9;margin-bottom:14px;color:var(--muted);">جاري الفحص...</div>
-          <div class="row">
-            <button class="btn btn-primary btn-sm" onclick="runDbCleanup()">🧹 فحص وتنظيف التالف</button>
-            <a class="btn btn-ghost btn-sm" style="text-decoration:none;" href="/api/maintenance/backup" target="_blank">📦 تحميل نسخة احتياطية JSON</a>
+          <div class="row" style="flex-direction:column;align-items:stretch;gap:10px;">
+            <button class="btn btn-primary" onclick="runDbCleanup()">🧹 فحص وتنظيف التالف</button>
+            <a class="btn btn-ghost" style="text-decoration:none;" href="/api/maintenance/backup-db">📦 تحميل فولدر الداتابيز بالكامل (ZIP)</a>
+            <input id="dbZipInput" type="file" accept=".zip,application/zip" class="hidden" onchange="restoreDbZip(this)" />
+            <button class="btn btn-warn" id="btnRestoreDb" onclick="document.getElementById('dbZipInput').click()">📤 رفع واستعادة فولدر الداتابيز (ZIP)</button>
           </div>
-          <h3 style="margin-top:18px;">📥 تصدير البيانات (Excel CSV)</h3>
-          <div class="row">
-            <a class="btn btn-ghost btn-sm" style="text-decoration:none;" href="/api/export/users?type=all" target="_blank">👥 كل المحادثات</a>
-            <a class="btn btn-ghost btn-sm" style="text-decoration:none;" href="/api/export/users?type=channel" target="_blank">📢 القنوات</a>
-            <a class="btn btn-ghost btn-sm" style="text-decoration:none;" href="/api/export/leaderboard" target="_blank">🏆 المتصدرين</a>
-            <a class="btn btn-ghost btn-sm" style="text-decoration:none;" href="/api/export/broadcasts" target="_blank">📜 سجل البثوث</a>
-          </div>
+          <p style="font-size:12px;color:var(--muted);margin-top:10px;line-height:1.6;">
+            💡 عند نقل البوت لسيرفر جديد، ارفع ملف الـ ZIP المحمّل سابقاً لتعود كل المحادثات والإحصائيات والختمات وإعدادات الجدولة فوراً.
+          </p>
         </div>
 
         <div class="card">
@@ -1280,6 +1277,41 @@ async function runDbCleanup() {
     toast('🧹 ' + r.message);
     loadMaintenance();
   } catch (e) { toast(e.message, true); }
+}
+
+async function restoreDbZip(input) {
+  const file = input.files?.[0];
+  if (!file) return;
+  if (!file.name.toLowerCase().endsWith('.zip')) {
+    toast('❌ يرجى اختيار ملف بصيغة .zip فقط', true);
+    input.value = '';
+    return;
+  }
+  if (!confirm(`تأكيد رفع واستعادة فولدر الداتابيز من الملف (${file.name})؟ سيتم دمج/تحديث الملفات تلقائياً.`)) {
+    input.value = '';
+    return;
+  }
+  const btn = document.getElementById('btnRestoreDb');
+  btn.disabled = true;
+  btn.textContent = '⏳ جاري رفع واستعادة الداتابيز...';
+  try {
+    const res = await fetch('/api/maintenance/restore-db', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/zip' },
+      body: file,
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'فشل الاستعادة');
+    toast('✅ ' + data.message);
+    loadMaintenance();
+  } catch (e) {
+    toast(e.message, true);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '📤 رفع واستعادة فولدر الداتابيز (ZIP)';
+    input.value = '';
+  }
 }
 
 async function addBlockUser() {
