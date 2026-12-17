@@ -14,6 +14,7 @@ import commandAdmin from './commandAdmin.js';
 import inlineQueryHandler from './module/inlineQuery.js';
 import { closeBrowserPool } from './module/browserPool.js';
 import { installLogBuffer } from './module/logBuffer.js';
+import { isBlockedUser } from './module/blocklist.js';
 import startDashboard from './dashboard/server.js';
 
 installLogBuffer();
@@ -36,6 +37,11 @@ async function teleAltaqwaa() {
     const options = { channelMode: true, voting: true };
     const client = new Telegraf(config?.token_telegram, options);
     const stage = new Scenes.Stage(WizardScene);
+    client.use((ctx, next) => {
+        const uid = ctx?.from?.id ?? ctx?.chat?.id;
+        if (uid !== undefined && isBlockedUser(uid)) return;
+        return next();
+    });
     client.use(session());
     client.use(stage.middleware());
 

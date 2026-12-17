@@ -5,6 +5,7 @@ import get_database_telegram from '../module/get_database_telegram.js';
 import qimg, { getQuizCategories } from '../module/qimg/qimg.js';
 import escapeHtml from '../module/escapeHtml.js';
 import { DEFAULT_USER_NAME, getDisplayName } from '../module/userPrefs.js';
+import { isBlockedUser } from '../module/blocklist.js';
 
 const __dirname = path.resolve();
 const activePolls = new Map();
@@ -67,6 +68,7 @@ async function getLeaderboard(limit = 10) {
     const entries = [];
 
     for (const data of users) {
+        if (isBlockedUser(data?.id)) continue;
         if (data?.quizStats?.score > 0) {
             entries.push({
                 id: data.id,

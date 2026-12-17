@@ -24,6 +24,20 @@ import {
 } from '../module/broadcastEngine.js';
 import { getRecentLogs } from '../module/logBuffer.js';
 import { getTomorrowFastingReminder, getHijriParts } from '../module/smartCalendar.js';
+import { blockUser, unblockUser, getBlocklist, isBlockedUser } from '../module/blocklist.js';
+import {
+    getTemplates,
+    addTemplate,
+    deleteTemplate,
+    getScheduledBroadcasts,
+    addScheduledBroadcast,
+    deleteScheduledBroadcast,
+    claimDueScheduledBroadcasts,
+    recordDailyMetricSnapshot,
+    getDailyMetrics,
+    recordLoginAudit,
+    getLoginAudit,
+} from './store.js';
 import escapeHtml from '../module/escapeHtml.js';
 
 const __dirname = path.resolve();
@@ -31,9 +45,9 @@ const PUBLIC_DIR = path.join(__dirname, './dashboard/public');
 const SESSION_COOKIE = 'maktbti_admin_sess';
 const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const OTP_TTL_MS = 5 * 60 * 1000;
-const MAX_BODY_BYTES = 1024 * 1024; // 1 MB
+const MAX_BODY_BYTES = 1024 * 1024; // 1 MB default
+const MAX_UPLOAD_BODY_BYTES = 22 * 1024 * 1024; // 22 MB for base64 media upload (~15 MB file)
 
-// Whitelisted content datasets editable from the Dashboard Content CMS
 const CONTENT_DATASETS = {
     stories: { file: './files/json/stories.json', label: 'القصص الإسلامية', mode: 'objects' },
     hadiths: { file: './files/json/hadiths.json', label: 'الأحاديث الصحيحة', mode: 'objects' },
@@ -45,15 +59,13 @@ const CONTENT_DATASETS = {
     photo: { file: './files/json/photo.json', label: 'روابط الصور الإسلامية', mode: 'strings' },
 };
 
-const sessions = new Map(); // token -> { expiresAt, createdAt, ip }
-let activeOtp = null; // { code, expiresAt, attempts, requestedAt }
-const otpRateLimits = new Map(); // ip -> number[]
+const sessions = new Map(); // token -> { expiresAt, createdAt, ip, userAgent }
+let activeOtp = null;
+const otpRateLimits = new Map();
 
 function getClientIp(req) {
     const fwd = req.headers['x-forwarded-for'];
-    if (typeof fwd === 'string' && fwd.trim()) {
-        return fwd.split(',')[0].trim();
-    }
+    if (typeof fwd === 'string' && fwd.trim()) return fwd.split(',')[0].trim();
     return req.socket?.remoteAddress || '127.0.0.1';
 }
 
@@ -82,13 +94,13 @@ function sendJson(res, status, data, extraHeaders = {}) {
     res.end(JSON.stringify(data));
 }
 
-function readJsonBody(req) {
+function readJsonBody(req, maxBytes = MAX_BODY_BYTES) {
     return new Promise((resolve, reject) => {
         let size = 0;
         const chunks = [];
         req.on('data', (chunk) => {
             size += chunk.length;
-            if (size > MAX_BODY_BYTES) {
+            if (size > maxBytes) {
                 reject(new Error('PAYLOAD_TOO_LARGE'));
                 req.destroy();
                 return;
@@ -142,6 +154,45 @@ function safeCompareOtp(a, b) {
     return crypto.timingSafeEqual(bufA, bufB);
 }
 
+function buildInlineMarkup(buttons) {
+    if (!Array.isArray(buttons) || !buttons.length) return undefined;
+    const rows = buttons
+        .filter((b) => b?.text && (b?.url || b?.callback_data))
+        .slice(0, 8)
+        .map((b) => [
+            b.url
+                ? { text: String(b.text).slice(0, 60), url: String(b.url).trim() }
+                : { text: String(b.text).slice(0, 60), callback_data: String(b.callback_data).trim() },
+        ]);
+    return rows.length ? { inline_keyboard: rows } : undefined;
+}
+
+function csvCell(v) {
+    const s = String(v ?? '').replace(/"/g, '""');
+    return `"${s}"`;
+}
+
+async function resolveBroadcastAudience(target, targetId) {
+    if (target === 'single') {
+        const cleanId = String(targetId || '').trim();
+        if (!/^-?\d+$/.test(cleanId)) return { ok: false, error: 'معرّف المحادثة غير صالح.' };
+        return { ok: true, users: [{ id: Number(cleanId) }] };
+    }
+    const all = await get_database_telegram('all', { maxAgeMs: 60 * 1000 });
+    if (['all', 'private', 'supergroup', 'group', 'channel'].includes(target)) {
+        return { ok: true, users: target === 'all' ? all : all.filter((u) => u?.type === target) };
+    }
+    if (target.startsWith('topic:')) {
+        const topicKey = target.slice(6);
+        return { ok: true, users: all.filter((u) => isSubscribed(u, topicKey)) };
+    }
+    if (target.startsWith('city:')) {
+        const cityKey = target.slice(5);
+        return { ok: true, users: all.filter((u) => u?.prayerCity === cityKey) };
+    }
+    return { ok: false, error: 'فئة الجمهور غير صالحة.' };
+}
+
 async function computeDashboardStats() {
     const users = await get_database_telegram('all', { maxAgeMs: 60 * 1000 });
     const counts = {
@@ -187,14 +238,22 @@ async function computeDashboardStats() {
         if (u?.memorize?.memorizedCount) engagement.totalMemorized += Number(u.memorize.memorizedCount) || 0;
         if (u?.referrals) engagement.totalReferrals += Number(u.referrals) || 0;
 
-        if (u?.prayerCity) {
-            cityCounts[u.prayerCity] = (cityCounts[u.prayerCity] || 0) + 1;
-        }
+        if (u?.prayerCity) cityCounts[u.prayerCity] = (cityCounts[u.prayerCity] || 0) + 1;
 
         for (const t of NOTIFICATION_TOPICS) {
             if (isSubscribed(u, t.key)) topicCounts[t.key]++;
         }
     }
+
+    const dailyMetrics = recordDailyMetricSnapshot({
+        total: counts.total,
+        priv: counts.private,
+        supergroup: counts.supergroup,
+        channel: counts.channel,
+        activePost: counts.activePost,
+        tasbeeh: engagement.totalTasbeeh,
+        khatmas: engagement.completedKhatmas,
+    });
 
     const topCities = Object.entries(cityCounts)
         .sort((a, b) => b[1] - a[1])
@@ -214,6 +273,7 @@ async function computeDashboardStats() {
         counts,
         engagement: { ...engagement, groupKhatmasCount },
         topCities,
+        dailyMetrics,
         topics: NOTIFICATION_TOPICS.map((t) => ({
             key: t.key,
             label: t.label,
@@ -273,16 +333,76 @@ async function sendTestPreviewToAdmin(client, adminId, jobKey) {
     return 'تم إرسال رسالة اختبار للمهمة إلى حسابك.';
 }
 
-/**
- * Starts the integrated Maktbti Admin Dashboard HTTP server.
- * @param {import('telegraf').Telegraf} client
- * @param {object} config
- * @returns {http.Server}
- */
+async function scanDbHealth(cleanup = false) {
+    const dbDir = path.join(__dirname, './database');
+    const files = await fs.promises.readdir(dbDir).catch(() => []);
+    const chatFiles = files.filter((f) => f.endsWith('.json') && !f.startsWith('_'));
+
+    let totalBytes = 0;
+    let corruptCount = 0;
+    let removedCorrupt = 0;
+    let quizOnlyCount = 0;
+    let disabledCount = 0;
+
+    for (let i = 0; i < chatFiles.length; i += 100) {
+        const chunk = chatFiles.slice(i, i + 100);
+        await Promise.all(
+            chunk.map(async (f) => {
+                const full = path.join(dbDir, f);
+                try {
+                    const st = await fs.promises.stat(full);
+                    totalBytes += st.size;
+                    const data = JSON.parse(await fs.promises.readFile(full, 'utf8'));
+                    if (data?.quizOnly) quizOnlyCount++;
+                    if (data?.evenPost === false) disabledCount++;
+                } catch {
+                    corruptCount++;
+                    if (cleanup) {
+                        await fs.promises.unlink(full).catch(() => {});
+                        removedCorrupt++;
+                    }
+                }
+            })
+        );
+    }
+
+    return {
+        totalFiles: chatFiles.length,
+        totalSizeMb: Number((totalBytes / (1024 * 1024)).toFixed(2)),
+        corruptCount,
+        removedCorrupt,
+        quizOnlyCount,
+        disabledCount,
+    };
+}
+
 export default function startDashboard(client, config = {}) {
     const host = config?.dashboardHost || '127.0.0.1';
     const port = Number(config?.dashboardPort || 3000);
     const adminId = config?.BOT_OWNER_ID ? Number(config.BOT_OWNER_ID) : DEFAULT_ADMIN_ID;
+
+    // Scheduled Custom Broadcast Runner (checks every 30s)
+    const scheduledBcTimer = setInterval(async () => {
+        try {
+            const dueItems = claimDueScheduledBroadcasts(Date.now());
+            for (const item of dueItems) {
+                const resolved = await resolveBroadcastAudience(item.target, item.targetId);
+                if (!resolved.ok || !resolved.users.length) continue;
+                startDashboardBroadcast(client, config, {
+                    users: resolved.users,
+                    label: `scheduled_${item.type}_${item.target}`,
+                    type: item.type,
+                    text: item.text,
+                    media: item.media?.startsWith('http') ? { url: item.media } : item.media,
+                    caption: item.caption,
+                    buttons: item.buttons,
+                });
+            }
+        } catch (err) {
+            console.error('❌ Scheduled custom broadcast error:', err?.message || err);
+        }
+    }, 30 * 1000);
+    if (typeof scheduledBcTimer.unref === 'function') scheduledBcTimer.unref();
 
     const server = http.createServer(async (req, res) => {
         try {
@@ -290,7 +410,7 @@ export default function startDashboard(client, config = {}) {
             const pathname = urlObj.pathname;
             const method = req.method || 'GET';
 
-            // --- Static Frontend (handles /, /index.html, /index.php from Apache DirectoryIndex, and SPA routes) ---
+            // --- Static Frontend (SPA fallback for /, /index.html, /index.php) ---
             if (method === 'GET' && !pathname.startsWith('/api/')) {
                 const htmlPath = path.join(PUBLIC_DIR, 'index.html');
                 if (!fs.existsSync(htmlPath)) {
@@ -317,12 +437,7 @@ export default function startDashboard(client, config = {}) {
                 if (!rl.ok) return sendJson(res, 429, { ok: false, error: rl.error });
 
                 const code = String(crypto.randomInt(100000, 1000000));
-                activeOtp = {
-                    code,
-                    expiresAt: Date.now() + OTP_TTL_MS,
-                    attempts: 0,
-                    requestedAt: Date.now(),
-                };
+                activeOtp = { code, expiresAt: Date.now() + OTP_TTL_MS, attempts: 0, requestedAt: Date.now() };
 
                 await client.telegram.sendMessage(
                     adminId,
@@ -355,12 +470,23 @@ export default function startDashboard(client, config = {}) {
 
                 activeOtp = null;
                 const token = crypto.randomBytes(32).toString('hex');
+                const ip = getClientIp(req);
+                const userAgent = String(req.headers['user-agent'] || '').slice(0, 140);
                 if (sessions.size > 50) sessions.clear();
                 sessions.set(token, {
                     createdAt: Date.now(),
                     expiresAt: Date.now() + SESSION_TTL_MS,
-                    ip: getClientIp(req),
+                    ip,
+                    userAgent,
                 });
+
+                recordLoginAudit({ ip, userAgent });
+                // Send security notification to admin on Telegram
+                client.telegram.sendMessage(
+                    adminId,
+                    `🛡️ <b>تنبيه أمان: تسجيل دخول جديد للداشبورد</b>\n🌐 IP: <code>${escapeHtml(ip)}</code>\n🖥️ الجهاز: <code>${escapeHtml(userAgent.slice(0, 80))}</code>`,
+                    { parse_mode: 'HTML' }
+                ).catch(() => {});
 
                 const isHttps = req.headers['x-forwarded-proto'] === 'https';
                 const cookieParts = [
@@ -386,13 +512,14 @@ export default function startDashboard(client, config = {}) {
                 );
             }
 
-            // --- All Other /api/* Routes Require Authentication ---
+            // --- Protected API Gate ---
+            let currentSession = null;
             if (pathname.startsWith('/api/')) {
-                const sess = checkSession(req);
-                if (!sess) return sendJson(res, 401, { ok: false, error: 'غير مصرح بالدخول' });
+                currentSession = checkSession(req);
+                if (!currentSession) return sendJson(res, 401, { ok: false, error: 'غير مصرح بالدخول' });
             }
 
-            // --- Stats ---
+            // --- Stats & Daily Growth (#4) ---
             if (method === 'GET' && pathname === '/api/stats') {
                 const stats = await computeDashboardStats();
                 return sendJson(res, 200, { ok: true, ...stats });
@@ -422,6 +549,7 @@ export default function startDashboard(client, config = {}) {
                     username: u.username || '',
                     type: u.type || 'private',
                     evenPost: u.evenPost !== false,
+                    blocked: isBlockedUser(u.id),
                     prayerCity: u.prayerCity || '',
                     tasbeeh: u?.tasbeeh?.total || 0,
                     quizScore: u?.quizStats?.score || 0,
@@ -453,8 +581,11 @@ export default function startDashboard(client, config = {}) {
                     return sendJson(res, 200, { ok: true, evenPost: nextState });
                 }
                 if (body.action === 'delete') {
-                    const removed = removeDeadChat(chatId);
-                    return sendJson(res, 200, { ok: true, removed });
+                    return sendJson(res, 200, { ok: true, removed: removeDeadChat(chatId) });
+                }
+                if (body.action === 'block') {
+                    const r = blockUser(chatId, body.reason || 'حظر من قائمة المستخدمين', adminId);
+                    return sendJson(res, r.ok ? 200 : 400, r);
                 }
                 if (body.action === 'message') {
                     const text = String(body.text || '').trim();
@@ -465,7 +596,7 @@ export default function startDashboard(client, config = {}) {
                 return sendJson(res, 400, { ok: false, error: 'إجراء غير معروف' });
             }
 
-            // --- Broadcast Studio ---
+            // --- Broadcast Studio + Upload (#3) + Preview (#6) ---
             if (method === 'GET' && pathname === '/api/broadcast/stream') {
                 setSecurityHeaders(res);
                 res.writeHead(200, {
@@ -486,11 +617,60 @@ export default function startDashboard(client, config = {}) {
             }
 
             if (method === 'GET' && pathname === '/api/broadcast/history') {
-                return sendJson(res, 200, {
-                    ok: true,
-                    active: getActiveBroadcast(),
-                    history: getBroadcastHistory(),
+                return sendJson(res, 200, { ok: true, active: getActiveBroadcast(), history: getBroadcastHistory() });
+            }
+
+            if (method === 'POST' && pathname === '/api/broadcast/upload') {
+                const body = await readJsonBody(req, MAX_UPLOAD_BODY_BYTES);
+                const type = body.type;
+                const filename = String(body.filename || 'media').replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 64);
+                const dataUrl = String(body.dataUrl || '');
+                const commaIdx = dataUrl.indexOf(',');
+                const b64 = commaIdx >= 0 ? dataUrl.slice(commaIdx + 1) : dataUrl;
+                if (!b64) return sendJson(res, 400, { ok: false, error: 'لم يتم استلام الملف.' });
+
+                const buffer = Buffer.from(b64, 'base64');
+                const methodMap = { photo: 'sendPhoto', video: 'sendVideo', audio: 'sendAudio', document: 'sendDocument' };
+                const tgMethod = methodMap[type];
+                if (!tgMethod) return sendJson(res, 400, { ok: false, error: 'نوع ميديا غير مدعوم.' });
+
+                const sent = await client.telegram[tgMethod](adminId, { source: buffer, filename }, {
+                    caption: '📤 [رفع من الداشبورد للحصول على file_id]',
                 });
+                let file_id = null;
+                if (type === 'photo') file_id = sent?.photo?.[sent.photo.length - 1]?.file_id;
+                else if (type === 'video') file_id = sent?.video?.file_id;
+                else if (type === 'audio') file_id = sent?.audio?.file_id;
+                else if (type === 'document') file_id = sent?.document?.file_id;
+
+                if (!file_id) return sendJson(res, 500, { ok: false, error: 'لم يتم استخراج file_id من تيليجرام.' });
+                return sendJson(res, 200, { ok: true, file_id });
+            }
+
+            if (method === 'POST' && pathname === '/api/broadcast/preview') {
+                const body = await readJsonBody(req);
+                const type = body.type || 'text';
+                const text = String(body.text || '').trim();
+                const media = String(body.media || '').trim();
+                const caption = String(body.caption || '').trim();
+                const replyMarkup = buildInlineMarkup(body.buttons);
+
+                if (type === 'text') {
+                    if (!text) return sendJson(res, 400, { ok: false, error: 'يرجى كتابة نص الرسالة.' });
+                    const extra = { parse_mode: 'HTML', disable_web_page_preview: true };
+                    if (replyMarkup) extra.reply_markup = replyMarkup;
+                    await client.telegram.sendMessage(adminId, text, extra);
+                } else {
+                    if (!media) return sendJson(res, 400, { ok: false, error: 'يرجى إدخال رابط الميديا أو file_id.' });
+                    const methodMap = { photo: 'sendPhoto', video: 'sendVideo', audio: 'sendAudio', document: 'sendDocument' };
+                    const tgMethod = methodMap[type];
+                    if (!tgMethod) return sendJson(res, 400, { ok: false, error: 'نوع غير مدعوم' });
+                    const extra = { parse_mode: 'HTML' };
+                    if (caption) extra.caption = caption;
+                    if (replyMarkup) extra.reply_markup = replyMarkup;
+                    await client.telegram[tgMethod](adminId, media.startsWith('http') ? { url: media } : media, extra);
+                }
+                return sendJson(res, 200, { ok: true, message: 'تم إرسال معاينة حقيقية إلى حسابك على تيليجرام ✅' });
             }
 
             if (method === 'POST' && pathname === '/api/broadcast') {
@@ -502,37 +682,14 @@ export default function startDashboard(client, config = {}) {
                 const caption = String(body.caption || '').trim();
                 const buttons = Array.isArray(body.buttons) ? body.buttons : [];
 
-                if (type === 'text' && !text) {
-                    return sendJson(res, 400, { ok: false, error: 'يرجى كتابة نص الرسالة.' });
-                }
-                if (type !== 'text' && !media) {
-                    return sendJson(res, 400, { ok: false, error: 'يرجى إدخال رابط الميديا أو file_id.' });
-                }
+                if (type === 'text' && !text) return sendJson(res, 400, { ok: false, error: 'يرجى كتابة نص الرسالة.' });
+                if (type !== 'text' && !media) return sendJson(res, 400, { ok: false, error: 'يرجى إدخال رابط الميديا أو file_id.' });
 
-                let users = [];
-                if (target === 'single') {
-                    const targetId = String(body.targetId || '').trim();
-                    if (!/^-?\d+$/.test(targetId)) {
-                        return sendJson(res, 400, { ok: false, error: 'معرّف المحادثة غير صالح.' });
-                    }
-                    users = [{ id: Number(targetId) }];
-                } else {
-                    const all = await get_database_telegram('all', { maxAgeMs: 60 * 1000 });
-                    if (['all', 'private', 'supergroup', 'group', 'channel'].includes(target)) {
-                        users = target === 'all' ? all : all.filter((u) => u?.type === target);
-                    } else if (target.startsWith('topic:')) {
-                        const topicKey = target.slice(6);
-                        users = all.filter((u) => isSubscribed(u, topicKey));
-                    } else if (target.startsWith('city:')) {
-                        const cityKey = target.slice(5);
-                        users = all.filter((u) => u?.prayerCity === cityKey);
-                    } else {
-                        return sendJson(res, 400, { ok: false, error: 'فئة الجمهور غير صالحة.' });
-                    }
-                }
+                const resolved = await resolveBroadcastAudience(target, body.targetId);
+                if (!resolved.ok) return sendJson(res, 400, resolved);
 
                 const job = startDashboardBroadcast(client, config, {
-                    users,
+                    users: resolved.users,
                     label: `dashboard_${type}_${target}`,
                     type,
                     text,
@@ -540,7 +697,6 @@ export default function startDashboard(client, config = {}) {
                     caption,
                     buttons,
                 });
-
                 return sendJson(res, 200, { ok: true, job });
             }
 
@@ -549,11 +705,38 @@ export default function startDashboard(client, config = {}) {
                 return sendJson(res, 200, controlActiveBroadcast(bcCtrl[1]));
             }
 
+            // --- Scheduled Custom Broadcasts (#1) ---
+            if (method === 'GET' && pathname === '/api/scheduled-broadcasts') {
+                return sendJson(res, 200, { ok: true, items: getScheduledBroadcasts() });
+            }
+            if (method === 'POST' && pathname === '/api/scheduled-broadcasts') {
+                const body = await readJsonBody(req);
+                const r = addScheduledBroadcast(body);
+                return sendJson(res, r.ok ? 200 : 400, r);
+            }
+            const schedBcDel = pathname.match(/^\/api\/scheduled-broadcasts\/([a-f0-9]+)$/);
+            if (method === 'DELETE' && schedBcDel) {
+                return sendJson(res, 200, deleteScheduledBroadcast(schedBcDel[1]));
+            }
+
+            // --- Broadcast Templates (#2) ---
+            if (method === 'GET' && pathname === '/api/templates') {
+                return sendJson(res, 200, { ok: true, templates: getTemplates() });
+            }
+            if (method === 'POST' && pathname === '/api/templates') {
+                const body = await readJsonBody(req);
+                const r = addTemplate(body);
+                return sendJson(res, r.ok ? 200 : 400, r);
+            }
+            const tplDel = pathname.match(/^\/api\/templates\/([a-f0-9]+)$/);
+            if (method === 'DELETE' && tplDel) {
+                return sendJson(res, 200, deleteTemplate(tplDel[1]));
+            }
+
             // --- Scheduler & Hijri Control ---
             if (method === 'GET' && pathname === '/api/scheduler') {
                 return sendJson(res, 200, { ok: true, ...getSchedulerSnapshot() });
             }
-
             if (method === 'POST' && pathname === '/api/scheduler/update') {
                 const body = await readJsonBody(req);
                 if (body.hijriOffset !== undefined) {
@@ -561,27 +744,183 @@ export default function startDashboard(client, config = {}) {
                     if (!ok) return sendJson(res, 400, { ok: false, error: 'قيمة الإزاحة يجب أن تكون بين -2 و +2' });
                     return sendJson(res, 200, { ok: true, ...getSchedulerSnapshot() });
                 }
-                const result = setSchedulerOverride(body.key, {
-                    enabled: body.enabled,
-                    time: body.time,
-                });
+                const result = setSchedulerOverride(body.key, { enabled: body.enabled, time: body.time });
                 return sendJson(res, result.ok ? 200 : 400, result);
             }
-
             if (method === 'POST' && pathname === '/api/scheduler/test') {
                 const body = await readJsonBody(req);
                 const msg = await sendTestPreviewToAdmin(client, adminId, String(body.key || 'test'));
                 return sendJson(res, 200, { ok: true, message: msg });
             }
 
+            // --- Community Manager (#7: Group Khatmas & Sadaqah Links) ---
+            if (method === 'GET' && pathname === '/api/community') {
+                const gkPath = path.join(__dirname, './database/_group_khatmas.json');
+                const sdqPath = path.join(__dirname, './database/_sadaqah_links.json');
+                const gkRaw = fs.existsSync(gkPath) ? fs.readJsonSync(gkPath) : {};
+                const sdqRaw = fs.existsSync(sdqPath) ? fs.readJsonSync(sdqPath) : {};
+
+                const khatmas = Object.values(gkRaw).map((k) => {
+                    const parts = Object.values(k.parts || {});
+                    return {
+                        code: k.code,
+                        title: k.title,
+                        ownerName: k.ownerName,
+                        createdAt: k.createdAt,
+                        doneCount: parts.filter((p) => p.status === 'done').length,
+                        reservedCount: parts.filter((p) => p.status === 'reserved').length,
+                    };
+                }).reverse();
+
+                const sadaqah = Object.values(sdqRaw)
+                    .sort((a, b) => (b.dhikrCount || 0) - (a.dhikrCount || 0));
+
+                return sendJson(res, 200, { ok: true, khatmas, sadaqah });
+            }
+
+            const commDel = pathname.match(/^\/api\/community\/(khatma|sadaqah)\/([a-f0-9]+)$/);
+            if (method === 'DELETE' && commDel) {
+                const file = commDel[1] === 'khatma' ? './database/_group_khatmas.json' : './database/_sadaqah_links.json';
+                const full = path.join(__dirname, file);
+                if (fs.existsSync(full)) {
+                    const data = fs.readJsonSync(full);
+                    delete data[commDel[2]];
+                    fs.writeJsonSync(full, data, { spaces: '\t' });
+                }
+                return sendJson(res, 200, { ok: true });
+            }
+
+            // --- User Blocklist (#8) ---
+            if (method === 'GET' && pathname === '/api/blocklist') {
+                return sendJson(res, 200, { ok: true, list: getBlocklist() });
+            }
+            if (method === 'POST' && pathname === '/api/blocklist') {
+                const body = await readJsonBody(req);
+                const r = blockUser(body.id, body.reason, adminId);
+                return sendJson(res, r.ok ? 200 : 400, r);
+            }
+            const blkDel = pathname.match(/^\/api\/blocklist\/(-?\d+)$/);
+            if (method === 'DELETE' && blkDel) {
+                return sendJson(res, 200, unblockUser(blkDel[1]));
+            }
+
+            // --- Maintenance, Health & Backup (#5) ---
+            if (method === 'GET' && pathname === '/api/maintenance/health') {
+                const health = await scanDbHealth(false);
+                return sendJson(res, 200, { ok: true, health });
+            }
+            if (method === 'POST' && pathname === '/api/maintenance/cleanup') {
+                const health = await scanDbHealth(true);
+                return sendJson(res, 200, { ok: true, health, message: `تم الفحص والتنظيف (حُذف ${health.removedCorrupt} ملف تالف).` });
+            }
+            if (method === 'GET' && pathname === '/api/maintenance/backup') {
+                const readOpt = (rel) => {
+                    const p = path.join(__dirname, rel);
+                    try { return fs.existsSync(p) ? fs.readJsonSync(p) : null; } catch { return null; }
+                };
+                const bundle = {
+                    exportedAt: new Date().toISOString(),
+                    schedulerState: readOpt('./database/_scheduler_state.json'),
+                    broadcastHistory: readOpt('./database/_broadcast_history.json'),
+                    templates: readOpt('./database/_broadcast_templates.json'),
+                    scheduledBroadcasts: readOpt('./database/_scheduled_broadcasts.json'),
+                    groupKhatmas: readOpt('./database/_group_khatmas.json'),
+                    sadaqahLinks: readOpt('./database/_sadaqah_links.json'),
+                    blocklist: readOpt('./database/_blocklist.json'),
+                    dailyMetrics: readOpt('./database/_daily_metrics.json'),
+                };
+                const dateStr = new Date().toISOString().slice(0, 10);
+                setSecurityHeaders(res);
+                res.writeHead(200, {
+                    'Content-Type': 'application/json; charset=utf-8',
+                    'Content-Disposition': `attachment; filename="maktbti-backup-${dateStr}.json"`,
+                });
+                return res.end(JSON.stringify(bundle, null, 2));
+            }
+
+            // --- Export CSV (#9) ---
+            if (method === 'GET' && pathname.startsWith('/api/export/')) {
+                const kind = pathname.replace('/api/export/', '');
+                const dateStr = new Date().toISOString().slice(0, 10);
+                let csv = '\uFEFF'; // UTF-8 BOM for Arabic Excel support
+
+                if (kind === 'users') {
+                    const typeFilter = urlObj.searchParams.get('type') || 'all';
+                    const all = await get_database_telegram('all', { maxAgeMs: 60 * 1000 });
+                    const rows = typeFilter === 'all' ? all : all.filter((u) => u?.type === typeFilter);
+                    csv += 'ID,Name,Username,Type,EvenPost,City,Tasbeeh,QuizScore,KhatmaStep,FastingDays\n';
+                    for (const u of rows) {
+                        csv += [
+                            u.id, u.name || '', u.username || '', u.type || '',
+                            u.evenPost !== false, u.prayerCity || '',
+                            u?.tasbeeh?.total || 0, u?.quizStats?.score || 0,
+                            u?.khatma?.currentStep || 0, u?.fasting?.count || 0,
+                        ].map(csvCell).join(',') + '\n';
+                    }
+                } else if (kind === 'broadcasts') {
+                    const hist = getBroadcastHistory();
+                    csv += 'ID,Label,Status,Total,Sent,Skipped,Failed,DurationSec,StartedAt\n';
+                    for (const h of hist) {
+                        csv += [h.id, h.label, h.status, h.total, h.sent, h.skipped, h.failed, h.durationSec || 0, h.startedAt || '']
+                            .map(csvCell).join(',') + '\n';
+                    }
+                } else if (kind === 'leaderboard') {
+                    const all = await get_database_telegram('all', { maxAgeMs: 60 * 1000 });
+                    const top = all
+                        .filter((u) => u?.quizStats?.score > 0 && !isBlockedUser(u.id))
+                        .sort((a, b) => b.quizStats.score - a.quizStats.score)
+                        .slice(0, 100);
+                    csv += 'Rank,ID,Name,Username,Score,BestStreak,Answered\n';
+                    top.forEach((u, i) => {
+                        csv += [i + 1, u.id, u.name || '', u.username || '', u.quizStats.score, u.quizStats.bestStreak || 0, u.quizStats.answered || 0]
+                            .map(csvCell).join(',') + '\n';
+                    });
+                } else {
+                    return sendJson(res, 404, { ok: false, error: 'نوع تصدير غير معروف' });
+                }
+
+                setSecurityHeaders(res);
+                res.writeHead(200, {
+                    'Content-Type': 'text/csv; charset=utf-8',
+                    'Content-Disposition': `attachment; filename="maktbti-${kind}-${dateStr}.csv"`,
+                });
+                return res.end(csv);
+            }
+
+            // --- Security & Login Audit (#10) ---
+            if (method === 'GET' && pathname === '/api/security/sessions') {
+                const now = Date.now();
+                const activeSessions = [];
+                for (const [tok, s] of sessions.entries()) {
+                    if (s.expiresAt > now) {
+                        activeSessions.push({
+                            isCurrent: tok === currentSession.token,
+                            ip: s.ip,
+                            userAgent: s.userAgent || '',
+                            createdAt: new Date(s.createdAt).toISOString(),
+                            expiresAt: new Date(s.expiresAt).toISOString(),
+                        });
+                    }
+                }
+                return sendJson(res, 200, { ok: true, activeSessions, loginAudit: getLoginAudit() });
+            }
+
+            if (method === 'POST' && pathname === '/api/security/revoke-others') {
+                let revoked = 0;
+                for (const tok of [...sessions.keys()]) {
+                    if (tok !== currentSession.token) {
+                        sessions.delete(tok);
+                        revoked++;
+                    }
+                }
+                return sendJson(res, 200, { ok: true, revoked, message: `تم إنهاء ${revoked} جلسة أخرى بنجاح.` });
+            }
+
             // --- Content CMS ---
             if (method === 'GET' && pathname === '/api/content') {
                 const list = Object.entries(CONTENT_DATASETS).map(([key, def]) => {
-                    const full = path.join(__dirname, def.file);
                     let count = 0;
-                    try {
-                        count = fs.readJsonSync(full).length;
-                    } catch { /* ignore */ }
+                    try { count = fs.readJsonSync(path.join(__dirname, def.file)).length; } catch { /* ignore */ }
                     return { key, label: def.label, mode: def.mode, count };
                 });
                 return sendJson(res, 200, { ok: true, datasets: list });
@@ -604,8 +943,15 @@ export default function startDashboard(client, config = {}) {
                     : indexed;
                 const total = filtered.length;
                 const totalPages = Math.max(1, Math.ceil(total / limit));
-                const items = filtered.slice((page - 1) * limit, page * limit);
-                return sendJson(res, 200, { ok: true, dataset: contentMatch[1], mode: def.mode, total, page, totalPages, items });
+                return sendJson(res, 200, {
+                    ok: true,
+                    dataset: contentMatch[1],
+                    mode: def.mode,
+                    total,
+                    page,
+                    totalPages,
+                    items: filtered.slice((page - 1) * limit, page * limit),
+                });
             }
 
             const contentAddMatch = pathname.match(/^\/api\/content\/([a-z_]+)\/add$/);
@@ -615,8 +961,6 @@ export default function startDashboard(client, config = {}) {
                 const body = await readJsonBody(req);
                 const fullPath = path.join(__dirname, def.file);
                 const data = fs.readJsonSync(fullPath);
-
-                // Auto-backup before modifying dataset
                 fs.copyFileSync(fullPath, `${fullPath}.bak`);
 
                 if (def.mode === 'strings') {
@@ -625,15 +969,13 @@ export default function startDashboard(client, config = {}) {
                     data.push(val);
                 } else {
                     const item = body.item;
-                    if (!item || typeof item !== 'object') {
-                        return sendJson(res, 400, { ok: false, error: 'بيانات العنصر غير صالحة' });
-                    }
+                    if (!item || typeof item !== 'object') return sendJson(res, 400, { ok: false, error: 'بيانات العنصر غير صالحة' });
                     const maxId = data.reduce((m, x) => Math.max(m, Number(x?.id) || 0), 0);
                     data.push({ id: maxId + 1, ...item });
                 }
 
                 fs.writeJsonSync(fullPath, data, { spaces: 2 });
-                return sendJson(res, 200, { ok: true, total: data.length, message: 'تمت الإضافة وحفظ نسخة احتياطية (.bak) بنجاح. أعد تشغيل البوت لتحميلها في الذاكرة.' });
+                return sendJson(res, 200, { ok: true, total: data.length, message: 'تمت الإضافة وحفظ نسخة احتياطية (.bak) بنجاح.' });
             }
 
             const contentDelMatch = pathname.match(/^\/api\/content\/([a-z_]+)\/(\d+)$/);
@@ -645,15 +987,10 @@ export default function startDashboard(client, config = {}) {
                 const data = fs.readJsonSync(fullPath);
                 fs.copyFileSync(fullPath, `${fullPath}.bak`);
 
-                let nextData;
-                if (def.mode === 'strings') {
-                    nextData = data.filter((_, idx) => idx + 1 !== targetId);
-                } else {
-                    nextData = data.filter((x) => Number(x?.id) !== targetId);
-                }
-                if (nextData.length === data.length) {
-                    return sendJson(res, 404, { ok: false, error: 'العنصر غير موجود' });
-                }
+                const nextData = def.mode === 'strings'
+                    ? data.filter((_, idx) => idx + 1 !== targetId)
+                    : data.filter((x) => Number(x?.id) !== targetId);
+                if (nextData.length === data.length) return sendJson(res, 404, { ok: false, error: 'العنصر غير موجود' });
                 fs.writeJsonSync(fullPath, nextData, { spaces: 2 });
                 return sendJson(res, 200, { ok: true, total: nextData.length });
             }
@@ -665,17 +1002,14 @@ export default function startDashboard(client, config = {}) {
 
             return sendJson(res, 404, { ok: false, error: 'Not Found' });
         } catch (err) {
-            if (err?.message === 'PAYLOAD_TOO_LARGE') {
-                return sendJson(res, 413, { ok: false, error: 'حجم الطلب كبير جداً' });
-            }
-            if (err?.message === 'INVALID_JSON') {
-                return sendJson(res, 400, { ok: false, error: 'بيانات JSON غير صالحة' });
-            }
+            if (err?.message === 'PAYLOAD_TOO_LARGE') return sendJson(res, 413, { ok: false, error: 'حجم الملف/الطلب أكبر من الحد المسموح' });
+            if (err?.message === 'INVALID_JSON') return sendJson(res, 400, { ok: false, error: 'بيانات JSON غير صالحة' });
             console.error('❌ Dashboard API error:', err?.message || err);
             return sendJson(res, 500, { ok: false, error: 'حدث خطأ داخلي في الخادم' });
         }
     });
 
+    server.on('close', () => clearInterval(scheduledBcTimer));
     server.listen(port, host, () => {
         console.log(`🖥️ Dashboard ready on http://${host}:${port} (bind for bot.walid-fekry.com)`);
     });
