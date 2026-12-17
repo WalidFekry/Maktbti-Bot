@@ -1,0 +1,921 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" data-theme="dark">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>لوحة تحكم بوت مكتبتي | Maktbti Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --bg: #0b1412;
+    --surface: #12211e;
+    --surface-2: #192d29;
+    --border: rgba(212, 175, 55, 0.18);
+    --text: #edf5f2;
+    --muted: #93b0a7;
+    --primary: #10b981;
+    --primary-hover: #059669;
+    --gold: #d4af37;
+    --danger: #ef4444;
+    --warn: #f59e0b;
+    --radius: 14px;
+  }
+  [data-theme="light"] {
+    --bg: #f3f7f5;
+    --surface: #ffffff;
+    --surface-2: #eaf2ef;
+    --border: rgba(16, 185, 129, 0.22);
+    --text: #10231e;
+    --muted: #527068;
+    --primary: #059669;
+    --primary-hover: #047857;
+    --gold: #b0891f;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Cairo', system-ui, sans-serif; }
+  body { background: var(--bg); color: var(--text); min-height: 100vh; }
+  button, input, select, textarea { font-family: inherit; color: inherit; }
+  .hidden { display: none !important; }
+
+  /* Login Screen */
+  #loginView {
+    min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 20px;
+    background: radial-gradient(circle at top, rgba(16,185,129,0.18), transparent 60%);
+  }
+  .login-card {
+    width: 100%; max-width: 420px; background: var(--surface); border: 1px solid var(--border);
+    border-radius: 20px; padding: 32px; text-align: center; box-shadow: 0 20px 50px rgba(0,0,0,0.35);
+  }
+  .login-logo { font-size: 46px; margin-bottom: 10px; }
+  .login-card h1 { font-size: 22px; margin-bottom: 6px; color: var(--gold); }
+  .login-card p { font-size: 14px; color: var(--muted); margin-bottom: 22px; line-height: 1.7; }
+
+  /* Layout */
+  #appView { display: grid; grid-template-columns: 245px 1fr; min-height: 100vh; }
+  .sidebar {
+    background: var(--surface); border-left: 1px solid var(--border); padding: 20px 14px;
+    display: flex; flex-direction: column; gap: 6px; position: sticky; top: 0; height: 100vh;
+  }
+  .brand {
+    display: flex; align-items: center; gap: 10px; padding: 8px 10px 18px;
+    border-bottom: 1px solid var(--border); margin-bottom: 10px;
+  }
+  .brand-title { font-weight: 800; font-size: 18px; color: var(--gold); }
+  .brand-sub { font-size: 11px; color: var(--muted); }
+  .nav-btn {
+    display: flex; align-items: center; gap: 10px; width: 100%; padding: 11px 14px;
+    border: none; border-radius: 12px; background: transparent; cursor: pointer;
+    font-size: 14px; font-weight: 600; color: var(--muted); text-align: right; transition: 0.15s;
+  }
+  .nav-btn:hover { background: var(--surface-2); color: var(--text); }
+  .nav-btn.active { background: rgba(16,185,129,0.16); color: var(--primary); border: 1px solid rgba(16,185,129,0.3); }
+  .sidebar-footer { margin-top: auto; display: flex; flex-direction: column; gap: 8px; padding-top: 12px; border-top: 1px solid var(--border); }
+
+  .main { padding: 24px 28px; max-width: 1400px; width: 100%; margin: 0 auto; }
+  .topbar {
+    display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap;
+    gap: 12px; margin-bottom: 22px;
+  }
+  .topbar h2 { font-size: 22px; font-weight: 800; }
+  .pill {
+    display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px;
+    background: var(--surface); border: 1px solid var(--border); border-radius: 999px; font-size: 12px; color: var(--muted);
+  }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--primary); display: inline-block; }
+
+  /* Cards & Grids */
+  .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; margin-bottom: 18px; }
+  .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; margin-bottom: 18px; }
+  .card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px;
+  }
+  .card h3 { font-size: 15px; margin-bottom: 12px; color: var(--gold); display: flex; align-items: center; justify-content: space-between; }
+  .kpi-label { font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+  .kpi-val { font-size: 26px; font-weight: 800; }
+  .kpi-sub { font-size: 12px; color: var(--primary); margin-top: 4px; }
+
+  /* Controls */
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    padding: 9px 16px; border-radius: 10px; border: 1px solid transparent;
+    font-size: 13px; font-weight: 700; cursor: pointer; transition: 0.15s;
+  }
+  .btn-primary { background: var(--primary); color: #fff; }
+  .btn-primary:hover { background: var(--primary-hover); }
+  .btn-ghost { background: var(--surface-2); border-color: var(--border); color: var(--text); }
+  .btn-ghost:hover { border-color: var(--primary); }
+  .btn-danger { background: rgba(239,68,68,0.16); color: #f87171; border-color: rgba(239,68,68,0.35); }
+  .btn-warn { background: rgba(245,158,11,0.16); color: #fbbf24; border-color: rgba(245,158,11,0.35); }
+  .btn-sm { padding: 5px 10px; font-size: 12px; border-radius: 8px; }
+  .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+  .input, select, textarea {
+    width: 100%; background: var(--surface-2); border: 1px solid var(--border);
+    border-radius: 10px; padding: 10px 12px; font-size: 14px; outline: none;
+  }
+  .input:focus, select:focus, textarea:focus { border-color: var(--primary); }
+  label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 6px; font-weight: 600; }
+  .field { margin-bottom: 14px; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+
+  /* Tables */
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { padding: 10px 12px; text-align: right; border-bottom: 1px solid var(--border); }
+  th { color: var(--muted); font-weight: 700; font-size: 12px; }
+  tr:hover td { background: rgba(16,185,129,0.04); }
+
+  /* Progress & Bars */
+  .bar-bg { height: 10px; background: var(--surface-2); border-radius: 999px; overflow: hidden; margin-top: 6px; }
+  .bar-fill { height: 100%; background: linear-gradient(90deg, var(--primary), var(--gold)); border-radius: 999px; transition: width 0.3s; }
+  .stat-row { margin-bottom: 10px; font-size: 13px; }
+  .stat-row-top { display: flex; justify-content: space-between; }
+
+  /* Preview & Logs */
+  .tg-preview {
+    background: #0e1621; color: #f5f5f5; border-radius: 14px; padding: 14px 16px;
+    font-size: 14px; line-height: 1.75; white-space: pre-wrap; border: 1px solid rgba(255,255,255,0.08);
+    min-height: 90px;
+  }
+  .log-box {
+    background: #070d0c; border: 1px solid var(--border); border-radius: 12px;
+    padding: 12px; max-height: 520px; overflow-y: auto; font-family: ui-monospace, Consolas, monospace; font-size: 12px; direction: ltr; text-align: left;
+  }
+  .log-line { padding: 3px 0; border-bottom: 1px solid rgba(255,255,255,0.04); word-break: break-word; }
+  .log-warn { color: #fbbf24; }
+  .log-error { color: #f87171; }
+  .log-info { color: #a7f3d0; }
+
+  .toast {
+    position: fixed; bottom: 20px; left: 20px; background: var(--surface); border: 1px solid var(--primary);
+    color: var(--text); padding: 12px 18px; border-radius: 12px; font-size: 13px; font-weight: 700;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.4); z-index: 999; max-width: 360px;
+  }
+  .badge { padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; }
+  .badge-ok { background: rgba(16,185,129,0.18); color: #34d399; }
+  .badge-off { background: rgba(239,68,68,0.18); color: #f87171; }
+
+  @media (max-width: 860px) {
+    #appView { grid-template-columns: 1fr; }
+    .sidebar {
+      position: static; height: auto; flex-direction: row; flex-wrap: wrap;
+      border-left: none; border-bottom: 1px solid var(--border); padding: 12px;
+    }
+    .brand { width: 100%; padding-bottom: 10px; }
+    .nav-btn { width: auto; flex: 1 1 auto; justify-content: center; padding: 8px 10px; font-size: 12px; }
+    .sidebar-footer { width: 100%; flex-direction: row; }
+    .main { padding: 16px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- LOGIN VIEW -->
+<div id="loginView">
+  <div class="login-card">
+    <div class="login-logo">🕌</div>
+    <h1>لوحة تحكم بوت مكتبتي</h1>
+    <p>دخول آمن بتحقق سريع (OTP) — يُرسل كود من 6 أرقام إلى حسابك في تيليجرام مباشرة.</p>
+
+    <div id="otpStep1">
+      <button class="btn btn-primary" style="width:100%;padding:12px;" id="btnReqOtp" onclick="requestOtp()">
+        🔐 أرسل كود الدخول على تيليجرام
+      </button>
+    </div>
+
+    <div id="otpStep2" class="hidden" style="margin-top:16px;">
+      <div class="field">
+        <label>أدخل كود التحقق (6 أرقام)</label>
+        <input id="otpInput" class="input" type="text" inputmode="numeric" maxlength="6" placeholder="123456" style="text-align:center;font-size:22px;letter-spacing:6px;" />
+      </div>
+      <div class="row">
+        <button class="btn btn-primary" style="flex:1;" onclick="verifyOtp()">✅ دخول</button>
+        <button class="btn btn-ghost" onclick="requestOtp()">🔄 إعادة إرسال</button>
+      </div>
+    </div>
+    <p id="loginMsg" style="margin-top:14px;font-size:13px;color:var(--primary);"></p>
+  </div>
+</div>
+
+<!-- MAIN DASHBOARD VIEW -->
+<div id="appView" class="hidden">
+  <aside class="sidebar">
+    <div class="brand">
+      <span style="font-size:28px;">🌿</span>
+      <div>
+        <div class="brand-title">مكتبتي | Maktbti</div>
+        <div class="brand-sub" id="botUserLabel">@maktbti_bot</div>
+      </div>
+    </div>
+
+    <button class="nav-btn active" data-tab="overview" onclick="switchTab('overview')">📊 الرئيسية والإحصائيات</button>
+    <button class="nav-btn" data-tab="broadcast" onclick="switchTab('broadcast')">📢 استوديو البث المتقدم</button>
+    <button class="nav-btn" data-tab="users" onclick="switchTab('users')">👥 المستخدمون والقنوات</button>
+    <button class="nav-btn" data-tab="scheduler" onclick="switchTab('scheduler')">⏰ الجدولة والتقويم</button>
+    <button class="nav-btn" data-tab="content" onclick="switchTab('content')">📚 مدير المحتوى (CMS)</button>
+    <button class="nav-btn" data-tab="logs" onclick="switchTab('logs')">📜 اللوج المباشر</button>
+
+    <div class="sidebar-footer">
+      <button class="btn btn-ghost btn-sm" onclick="toggleTheme()">🌓 تبديل المظهر</button>
+      <button class="btn btn-danger btn-sm" onclick="logout()">🚪 تسجيل الخروج</button>
+    </div>
+  </aside>
+
+  <main class="main">
+    <div class="topbar">
+      <h2 id="pageTitle">📊 الرئيسية والإحصائيات</h2>
+      <div class="row">
+        <span class="pill"><span class="dot"></span> <span id="hijriPill">...</span></span>
+        <span class="pill" id="sysPill">RAM: -- MB</span>
+        <button class="btn btn-ghost btn-sm" onclick="refreshCurrentTab()">🔄 تحديث</button>
+      </div>
+    </div>
+
+    <!-- TAB 1: OVERVIEW -->
+    <section id="tab-overview">
+      <div class="grid-4" id="kpiGrid"></div>
+      <div class="grid-4" id="engGrid"></div>
+      <div class="grid-2">
+        <div class="card">
+          <h3>🌍 أكثر المدن استخداماً لمواقيت الصلاة</h3>
+          <div id="citiesChart"></div>
+        </div>
+        <div class="card">
+          <h3>🔔 اشتراكات أقسام الإشعارات</h3>
+          <div id="topicsChart" style="max-height:330px;overflow-y:auto;"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: BROADCAST STUDIO -->
+    <section id="tab-broadcast" class="hidden">
+      <div id="activeBroadcastCard" class="card hidden" style="margin-bottom:16px;border-color:var(--primary);">
+        <h3>
+          <span>🚀 بث نشط الآن: <span id="bcLabel"></span></span>
+          <span class="badge badge-ok" id="bcStatus">running</span>
+        </h3>
+        <div class="row" style="justify-content:space-between;font-size:13px;margin-bottom:8px;">
+          <span>الموجة: <b id="bcWave">0/0</b></span>
+          <span>✅ تم الإرسال: <b id="bcSent">0</b></span>
+          <span>🚫 محذوف: <b id="bcSkipped">0</b></span>
+          <span>❌ فشل: <b id="bcFailed">0</b></span>
+        </div>
+        <div class="bar-bg"><div class="bar-fill" id="bcBar" style="width:0%"></div></div>
+        <div class="row" style="margin-top:12px;">
+          <button class="btn btn-warn btn-sm" onclick="controlBroadcast('pause')">⏸️ إيقاف مؤقت</button>
+          <button class="btn btn-primary btn-sm" onclick="controlBroadcast('resume')">▶️ استئناف</button>
+          <button class="btn btn-danger btn-sm" onclick="controlBroadcast('cancel')">🛑 إلغاء البث</button>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h3>✉️ إنشاء بث جديد</h3>
+          <div class="row">
+            <div class="field" style="flex:1;">
+              <label>نوع الرسالة</label>
+              <select id="bcType" onchange="toggleMediaField()">
+                <option value="text">📝 رسالة نصية (HTML)</option>
+                <option value="photo">🖼️ صورة (رابط أو file_id)</option>
+                <option value="video">🎥 فيديو (رابط أو file_id)</option>
+                <option value="audio">🎧 صوت (رابط أو file_id)</option>
+                <option value="document">📎 ملف/مستند</option>
+              </select>
+            </div>
+            <div class="field" style="flex:1;">
+              <label>الجمهور المستهدف</label>
+              <select id="bcTarget" onchange="toggleTargetId()">
+                <option value="all">🌍 الكل</option>
+                <option value="private">👤 الخاص فقط</option>
+                <option value="supergroup">👥 المجموعات الفائقة</option>
+                <option value="group">👥 المجموعات العادية</option>
+                <option value="channel">📢 القنوات فقط</option>
+                <option value="topic:khatma_reminder">🎯 مشتركو ختمة القرآن</option>
+                <option value="topic:fasting">🌙 مشتركو الصيام التطوعي</option>
+                <option value="single">🎯 محادثة محددة بالـ ID</option>
+              </select>
+            </div>
+          </div>
+
+          <div id="bcSingleWrap" class="field hidden">
+            <label>معرّف المحادثة (Chat ID)</label>
+            <input id="bcTargetId" class="input" placeholder="مثال: 351688450 أو -100123456789" />
+          </div>
+
+          <div id="bcMediaWrap" class="field hidden">
+            <label>رابط الميديا المباشر (URL) أو file_id من تيليجرام</label>
+            <input id="bcMedia" class="input" placeholder="https://... أو AgACAgQAA..." />
+          </div>
+
+          <div class="field">
+            <label id="bcTextLabel">نص الرسالة (يدعم وسوم HTML مثل &lt;b&gt; و &lt;a&gt;)</label>
+            <textarea id="bcText" rows="5" placeholder="اكتب رسالتك هنا..." oninput="updatePreview()"></textarea>
+          </div>
+
+          <div class="field">
+            <label>أزرار شفافة اختيارية (Inline Buttons)</label>
+            <div id="bcButtonsList" style="display:flex;flex-direction:column;gap:8px;margin-bottom:8px;"></div>
+            <button type="button" class="btn btn-ghost btn-sm" onclick="addInlineBtnRow()">➕ إضافة زر شفاف</button>
+          </div>
+
+          <button class="btn btn-primary" style="width:100%;padding:12px;" onclick="launchBroadcast()">🚀 بدء الإرسال الآن</button>
+        </div>
+
+        <div class="card">
+          <h3>👁️ معاينة الرسالة وسجل البثوث</h3>
+          <div class="tg-preview" id="bcPreview">ستظهر معاينة رسالتك هنا...</div>
+          <h3 style="margin-top:18px;">📜 آخر البثوث السابقة</h3>
+          <div class="table-wrap" style="max-height:300px;overflow-y:auto;">
+            <table>
+              <thead><tr><th>النوع</th><th>✅</th><th>🚫</th><th>❌</th><th>المدة</th></tr></thead>
+              <tbody id="bcHistoryBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: USERS & CHATS -->
+    <section id="tab-users" class="hidden">
+      <div class="card">
+        <div class="row" style="margin-bottom:14px;">
+          <input id="userSearch" class="input" style="flex:2;min-width:200px;" placeholder="🔍 ابحث بالاسم أو @username أو ID أو المدينة..." onkeydown="if(event.key==='Enter')loadUsers(1)" />
+          <select id="userTypeFilter" style="flex:1;min-width:140px;" onchange="loadUsers(1)">
+            <option value="all">الكل</option>
+            <option value="private">الخاص</option>
+            <option value="supergroup">المجموعات الفائقة</option>
+            <option value="group">المجموعات</option>
+            <option value="channel">القنوات</option>
+          </select>
+          <button class="btn btn-primary" onclick="loadUsers(1)">بحث</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>ID</th><th>الاسم</th><th>النوع</th><th>النشر</th><th>المدينة</th><th>تسبيح / نقاط</th><th>إجراءات</th></tr>
+            </thead>
+            <tbody id="usersBody"></tbody>
+          </table>
+        </div>
+        <div class="row" style="justify-content:space-between;margin-top:14px;">
+          <span id="usersMeta" style="font-size:13px;color:var(--muted);"></span>
+          <div class="row">
+            <button class="btn btn-ghost btn-sm" id="usersPrev" onclick="loadUsers(currentUserPage - 1)">➡️ السابق</button>
+            <button class="btn btn-ghost btn-sm" id="usersNext" onclick="loadUsers(currentUserPage + 1)">التالي ⬅️</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: SCHEDULER & HIJRI -->
+    <section id="tab-scheduler" class="hidden">
+      <div class="card" style="margin-bottom:16px;">
+        <h3>🌙 معايرة الهلال الهجري العالمية</h3>
+        <div class="row">
+          <span style="font-size:13px;color:var(--muted);">الإزاحة الحالية:</span>
+          <select id="hijriOffsetSelect" style="width:160px;">
+            <option value="-2">-2 يوم</option>
+            <option value="-1">-1 يوم</option>
+            <option value="0">0 (افتراضي فلكي)</option>
+            <option value="1">+1 يوم</option>
+            <option value="2">+2 يوم</option>
+          </select>
+          <button class="btn btn-primary btn-sm" onclick="saveHijriOffset()">💾 حفظ الإزاحة</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>⏰ مواعيد النشر التلقائي (تعديل وتعطيل فوري بدون إعادة تشغيل)</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>المهمة</th><th>التكرار</th><th>الوقت (12h)</th><th>الحالة</th><th>إجراءات</th></tr></thead>
+            <tbody id="schedBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 5: CONTENT CMS -->
+    <section id="tab-content" class="hidden">
+      <div class="card">
+        <div class="row" style="margin-bottom:14px;">
+          <select id="cmsDataset" style="flex:1;min-width:180px;" onchange="loadCms(1)"></select>
+          <input id="cmsSearch" class="input" style="flex:2;min-width:180px;" placeholder="🔍 ابحث في المحتوى..." onkeydown="if(event.key==='Enter')loadCms(1)" />
+          <button class="btn btn-primary" onclick="loadCms(1)">بحث</button>
+          <button class="btn btn-ghost" onclick="openAddCmsModal()">➕ إضافة عنصر</button>
+        </div>
+        <div id="cmsAddBox" class="card hidden" style="margin-bottom:14px;background:var(--surface-2);">
+          <h3>➕ إضافة عنصر جديد (يُحفظ .bak تلقائياً)</h3>
+          <p id="cmsAddHint" style="font-size:12px;color:var(--muted);margin-bottom:8px;"></p>
+          <textarea id="cmsNewJson" rows="5" dir="ltr" style="font-family:monospace;font-size:13px;"></textarea>
+          <div class="row" style="margin-top:10px;">
+            <button class="btn btn-primary btn-sm" onclick="submitCmsAdd()">💾 حفظ الإضافة</button>
+            <button class="btn btn-ghost btn-sm" onclick="document.getElementById('cmsAddBox').classList.add('hidden')">إلغاء</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>#</th><th>المحتوى</th><th>حذف</th></tr></thead>
+            <tbody id="cmsBody"></tbody>
+          </table>
+        </div>
+        <div class="row" style="justify-content:space-between;margin-top:12px;">
+          <span id="cmsMeta" style="font-size:13px;color:var(--muted);"></span>
+          <div class="row">
+            <button class="btn btn-ghost btn-sm" onclick="loadCms(Math.max(1, currentCmsPage - 1))">➡️ السابق</button>
+            <button class="btn btn-ghost btn-sm" onclick="loadCms(currentCmsPage + 1)">التالي ⬅️</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 6: LOGS -->
+    <section id="tab-logs" class="hidden">
+      <div class="card">
+        <h3>
+          <span>📜 اللوج المباشر (منقّح وآمن من أي أسرار)</span>
+          <button class="btn btn-ghost btn-sm" onclick="loadLogs()">🔄 تحديث اللوج</button>
+        </h3>
+        <div class="log-box" id="logsBox"></div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div id="toast" class="toast hidden"></div>
+
+<script>
+let currentTab = 'overview';
+let currentUserPage = 1;
+let currentCmsPage = 1;
+let cmsMode = 'objects';
+let sseSource = null;
+
+function toast(msg, isErr = false) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.style.borderColor = isErr ? 'var(--danger)' : 'var(--primary)';
+  el.classList.remove('hidden');
+  clearTimeout(el._t);
+  el._t = setTimeout(() => el.classList.add('hidden'), 3500);
+}
+
+function esc(s) {
+  return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+async function api(url, opts = {}) {
+  const res = await fetch(url, {
+    credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json', ...(opts.headers || {}) },
+    ...opts,
+  });
+  const data = await res.json().catch(() => ({}));
+  if (res.status === 401 && !url.includes('/api/auth/')) {
+    showLogin();
+    throw new Error('انتهت الجلسة، سجل الدخول مجدداً.');
+  }
+  if (!res.ok) throw new Error(data.error || 'خطأ في الاتصال');
+  return data;
+}
+
+function showLogin() {
+  document.getElementById('loginView').classList.remove('hidden');
+  document.getElementById('appView').classList.add('hidden');
+  if (sseSource) { sseSource.close(); sseSource = null; }
+}
+
+function showApp() {
+  document.getElementById('loginView').classList.add('hidden');
+  document.getElementById('appView').classList.remove('hidden');
+  connectBroadcastSSE();
+  switchTab('overview');
+}
+
+async function init() {
+  const savedTheme = localStorage.getItem('maktbti_theme') || 'dark';
+  document.documentElement.setAttribute('data-theme', savedTheme);
+  try {
+    const me = await api('/api/auth/me');
+    if (me.botUsername) document.getElementById('botUserLabel').textContent = '@' + me.botUsername;
+    if (me.authenticated) showApp();
+    else showLogin();
+  } catch {
+    showLogin();
+  }
+}
+
+async function requestOtp() {
+  const btn = document.getElementById('btnReqOtp');
+  const msg = document.getElementById('loginMsg');
+  btn.disabled = true;
+  try {
+    const r = await api('/api/auth/request-otp', { method: 'POST' });
+    msg.style.color = 'var(--primary)';
+    msg.textContent = r.message;
+    document.getElementById('otpStep2').classList.remove('hidden');
+    document.getElementById('otpInput').focus();
+  } catch (e) {
+    msg.style.color = 'var(--danger)';
+    msg.textContent = e.message;
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function verifyOtp() {
+  const code = document.getElementById('otpInput').value.trim();
+  const msg = document.getElementById('loginMsg');
+  try {
+    await api('/api/auth/verify-otp', { method: 'POST', body: JSON.stringify({ code }) });
+    msg.textContent = '';
+    showApp();
+  } catch (e) {
+    msg.style.color = 'var(--danger)';
+    msg.textContent = e.message;
+  }
+}
+
+async function logout() {
+  await api('/api/auth/logout', { method: 'POST' }).catch(() => {});
+  showLogin();
+}
+
+function toggleTheme() {
+  const cur = document.documentElement.getAttribute('data-theme');
+  const next = cur === 'dark' ? 'light' : 'dark';
+  document.documentElement.setAttribute('data-theme', next);
+  localStorage.setItem('maktbti_theme', next);
+}
+
+const TAB_TITLES = {
+  overview: '📊 الرئيسية والإحصائيات',
+  broadcast: '📢 استوديو البث المتقدم',
+  users: '👥 المستخدمون والمجموعات والقنوات',
+  scheduler: '⏰ الجدولة والتقويم الهجري',
+  content: '📚 مدير المحتوى (CMS)',
+  logs: '📜 اللوج المباشر',
+};
+
+function switchTab(tab) {
+  currentTab = tab;
+  document.getElementById('pageTitle').textContent = TAB_TITLES[tab] || '';
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+  document.querySelectorAll('main section').forEach(s => s.classList.add('hidden'));
+  document.getElementById('tab-' + tab).classList.remove('hidden');
+  refreshCurrentTab();
+}
+
+function refreshCurrentTab() {
+  if (currentTab === 'overview') loadOverview();
+  else if (currentTab === 'broadcast') loadBroadcastHistory();
+  else if (currentTab === 'users') loadUsers(currentUserPage);
+  else if (currentTab === 'scheduler') loadScheduler();
+  else if (currentTab === 'content') initCms();
+  else if (currentTab === 'logs') loadLogs();
+}
+
+// --- OVERVIEW ---
+async function loadOverview() {
+  try {
+    const d = await api('/api/stats');
+    document.getElementById('hijriPill').textContent = `${d.system.hijriDate} هـ`;
+    const hrs = Math.floor(d.system.uptimeSec / 3600);
+    const mins = Math.floor((d.system.uptimeSec % 3600) / 60);
+    document.getElementById('sysPill').textContent = `RAM: ${d.system.rssMb}MB • Uptime: ${hrs}h ${mins}m`;
+
+    const c = d.counts;
+    document.getElementById('kpiGrid').innerHTML = [
+      ['إجمالي المحادثات', c.total.toLocaleString('en-US'), `نشط للنشر: ${c.activePost.toLocaleString('en-US')}`],
+      ['المستخدمون (الخاص)', c.private.toLocaleString('en-US'), `معطّل النشر: ${c.disabledPost.toLocaleString('en-US')}`],
+      ['المجموعات الفائقة', (c.supergroup + c.group).toLocaleString('en-US'), `فائقة: ${c.supergroup} | عادية: ${c.group}`],
+      ['القنوات', c.channel.toLocaleString('en-US'), `إزاحة الهلال: ${d.system.hijriOffset}`],
+    ].map(([l, v, s]) => `<div class="card"><div class="kpi-label">${l}</div><div class="kpi-val">${v}</div><div class="kpi-sub">${s}</div></div>`).join('');
+
+    const e = d.engagement;
+    document.getElementById('engGrid').innerHTML = [
+      ['📿 إجمالي التسبيحات', e.totalTasbeeh.toLocaleString('en-US'), `🎯 المهام المنجزة: ${e.totalMissions}`],
+      ['📖 الختمات والقرآن', `${e.activeKhatmas} نشطة`, `مكتملة: ${e.completedKhatmas} | جماعية: ${e.groupKhatmasCount}`],
+      ['🏆 نقاط المسابقات', e.totalQuizPoints.toLocaleString('en-US'), `🧠 مقاطع الحفظ: ${e.totalMemorized}`],
+      ['🌙 أيام الصيام التطوعي', e.totalFastingDays.toLocaleString('en-US'), `🤝 الدعوات الناجحة: ${e.totalReferrals}`],
+    ].map(([l, v, s]) => `<div class="card"><div class="kpi-label">${l}</div><div class="kpi-val" style="font-size:22px;">${v}</div><div class="kpi-sub">${s}</div></div>`).join('');
+
+    const maxCity = d.topCities[0]?.count || 1;
+    document.getElementById('citiesChart').innerHTML = d.topCities.length
+      ? d.topCities.map(x => `<div class="stat-row"><div class="stat-row-top"><span>${esc(x.city)}</span><b>${x.count}</b></div><div class="bar-bg"><div class="bar-fill" style="width:${Math.round((x.count/maxCity)*100)}%"></div></div></div>`).join('')
+      : '<p style="color:var(--muted);font-size:13px;">لا توجد مدن مسجّلة بعد.</p>';
+
+    const maxTopic = Math.max(1, c.total);
+    document.getElementById('topicsChart').innerHTML = d.topics.map(t =>
+      `<div class="stat-row"><div class="stat-row-top"><span>${esc(t.label)}</span><b>${t.subscribers.toLocaleString('en-US')}</b></div><div class="bar-bg"><div class="bar-fill" style="width:${Math.round((t.subscribers/maxTopic)*100)}%"></div></div></div>`
+    ).join('');
+
+    if (d.activeBroadcast) renderActiveBroadcast(d.activeBroadcast);
+  } catch (err) {
+    toast(err.message, true);
+  }
+}
+
+// --- BROADCAST STUDIO ---
+function connectBroadcastSSE() {
+  if (sseSource) return;
+  sseSource = new EventSource('/api/broadcast/stream');
+  sseSource.onmessage = (ev) => {
+    try {
+      const payload = JSON.parse(ev.data);
+      if (payload.job) renderActiveBroadcast(payload.job);
+      if (payload.type === 'done') {
+        toast('✅ انتهى البث بنجاح!');
+        setTimeout(() => {
+          document.getElementById('activeBroadcastCard').classList.add('hidden');
+          if (currentTab === 'broadcast') loadBroadcastHistory();
+        }, 3000);
+      }
+    } catch {}
+  };
+}
+
+function renderActiveBroadcast(job) {
+  const card = document.getElementById('activeBroadcastCard');
+  if (!job || (job.status === 'done' && !job.wave)) { card.classList.add('hidden'); return; }
+  card.classList.remove('hidden');
+  document.getElementById('bcLabel').textContent = job.label;
+  document.getElementById('bcStatus').textContent = job.status;
+  document.getElementById('bcWave').textContent = `${job.wave || 0}/${job.totalWaves || 1}`;
+  document.getElementById('bcSent').textContent = job.sent || 0;
+  document.getElementById('bcSkipped').textContent = job.skipped || 0;
+  document.getElementById('bcFailed').textContent = job.failed || 0;
+  const done = (job.sent || 0) + (job.skipped || 0) + (job.failed || 0);
+  const pct = job.total ? Math.min(100, Math.round((done / job.total) * 100)) : 0;
+  document.getElementById('bcBar').style.width = pct + '%';
+}
+
+function toggleMediaField() {
+  const t = document.getElementById('bcType').value;
+  document.getElementById('bcMediaWrap').classList.toggle('hidden', t === 'text');
+  document.getElementById('bcTextLabel').textContent = t === 'text'
+    ? 'نص الرسالة (يدعم وسوم HTML مثل <b> و <a>)'
+    : 'الكابشن (اختياري — يدعم HTML)';
+}
+
+function toggleTargetId() {
+  document.getElementById('bcSingleWrap').classList.toggle('hidden', document.getElementById('bcTarget').value !== 'single');
+}
+
+function updatePreview() {
+  const raw = document.getElementById('bcText').value;
+  document.getElementById('bcPreview').textContent = raw || 'ستظهر معاينة رسالتك هنا...';
+}
+
+function addInlineBtnRow() {
+  const wrap = document.getElementById('bcButtonsList');
+  const div = document.createElement('div');
+  div.className = 'row';
+  div.innerHTML = `
+    <input class="input btn-text" style="flex:1;" placeholder="نص الزر (مثال: جرّب القسم)" />
+    <input class="input btn-val" style="flex:1;" placeholder="https://... أو callback (مثل khatma)" />
+    <button type="button" class="btn btn-danger btn-sm" onclick="this.parentElement.remove()">✖</button>
+  `;
+  wrap.appendChild(div);
+}
+
+async function launchBroadcast() {
+  const type = document.getElementById('bcType').value;
+  const target = document.getElementById('bcTarget').value;
+  const targetId = document.getElementById('bcTargetId').value.trim();
+  const media = document.getElementById('bcMedia').value.trim();
+  const textVal = document.getElementById('bcText').value.trim();
+
+  const buttons = [];
+  document.querySelectorAll('#bcButtonsList > div').forEach(row => {
+    const t = row.querySelector('.btn-text')?.value?.trim();
+    const v = row.querySelector('.btn-val')?.value?.trim();
+    if (t && v) {
+      buttons.push(v.startsWith('http') ? { text: t, url: v } : { text: t, callback_data: v });
+    }
+  });
+
+  if (!confirm(`تأكيد بدء البث (${type}) إلى فئة (${target})؟`)) return;
+  try {
+    const r = await api('/api/broadcast', {
+      method: 'POST',
+      body: JSON.stringify({
+        type, target, targetId, media,
+        text: type === 'text' ? textVal : '',
+        caption: type !== 'text' ? textVal : '',
+        buttons,
+      }),
+    });
+    toast(`🚀 تم وضع البث في الطابور (${r.job.total} مستهدف)`);
+    renderActiveBroadcast(r.job);
+  } catch (e) {
+    toast(e.message, true);
+  }
+}
+
+async function controlBroadcast(action) {
+  try {
+    const r = await api('/api/broadcast/' + action, { method: 'POST' });
+    if (r.job) renderActiveBroadcast(r.job);
+    toast('✅ تم تنفيذ الأمر: ' + action);
+  } catch (e) {
+    toast(e.message, true);
+  }
+}
+
+async function loadBroadcastHistory() {
+  try {
+    const d = await api('/api/broadcast/history');
+    if (d.active) renderActiveBroadcast(d.active);
+    document.getElementById('bcHistoryBody').innerHTML = (d.history || []).map(h =>
+      `<tr><td><b>${esc(h.label)}</b><br><small style="color:var(--muted)">${esc((h.startedAt||'').slice(0,16).replace('T',' '))}</small></td><td>${h.sent}</td><td>${h.skipped}</td><td>${h.failed}</td><td>${h.durationSec||0}s</td></tr>`
+    ).join('') || '<tr><td colspan="5" style="color:var(--muted);">لا يوجد سجل بثوث بعد.</td></tr>';
+  } catch (e) {
+    toast(e.message, true);
+  }
+}
+
+// --- USERS ---
+async function loadUsers(page = 1) {
+  currentUserPage = Math.max(1, page);
+  const q = encodeURIComponent(document.getElementById('userSearch').value.trim());
+  const type = encodeURIComponent(document.getElementById('userTypeFilter').value);
+  try {
+    const d = await api(`/api/users?page=${currentUserPage}&limit=25&type=${type}&q=${q}`);
+    document.getElementById('usersMeta').textContent = `إجمالي النتائج: ${d.total.toLocaleString('en-US')} • صفحة ${d.page} من ${d.totalPages}`;
+    document.getElementById('usersPrev').disabled = d.page <= 1;
+    document.getElementById('usersNext').disabled = d.page >= d.totalPages;
+    document.getElementById('usersBody').innerHTML = d.items.map(u => `
+      <tr>
+        <td><code>${u.id}</code></td>
+        <td><b>${esc(u.name)}</b>${u.username ? `<br><small style="color:var(--muted)">@${esc(u.username)}</small>` : ''}</td>
+        <td>${esc(u.type)}</td>
+        <td><span class="badge ${u.evenPost ? 'badge-ok' : 'badge-off'}">${u.evenPost ? 'مفعّل' : 'معطّل'}</span></td>
+        <td>${esc(u.prayerCity || '-')}</td>
+        <td>📿 ${u.tasbeeh} • 🏆 ${u.quizScore}</td>
+        <td class="row">
+          <button class="btn btn-ghost btn-sm" onclick="msgUser('${u.id}')">✉️</button>
+          <button class="btn btn-warn btn-sm" onclick="toggleUserPost('${u.id}')">⏯️</button>
+          <button class="btn btn-danger btn-sm" onclick="deleteUser('${u.id}')">🗑️</button>
+        </td>
+      </tr>
+    `).join('');
+  } catch (e) {
+    toast(e.message, true);
+  }
+}
+
+async function msgUser(id) {
+  const text = prompt(`أرسل رسالة خاصة إلى ${id} (يدعم HTML):`);
+  if (!text) return;
+  try {
+    await api(`/api/users/${id}/action`, { method: 'POST', body: JSON.stringify({ action: 'message', text }) });
+    toast('✅ تم إرسال الرسالة');
+  } catch (e) { toast(e.message, true); }
+}
+
+async function toggleUserPost(id) {
+  try {
+    const r = await api(`/api/users/${id}/action`, { method: 'POST', body: JSON.stringify({ action: 'toggle_post' }) });
+    toast(r.evenPost ? '✅ تم تفعيل النشر' : '🚫 تم تعطيل النشر');
+    loadUsers(currentUserPage);
+  } catch (e) { toast(e.message, true); }
+}
+
+async function deleteUser(id) {
+  if (!confirm(`حذف سجل المحادثة ${id} نهائياً؟`)) return;
+  try {
+    await api(`/api/users/${id}/action`, { method: 'POST', body: JSON.stringify({ action: 'delete' }) });
+    toast('🗑️ تم الحذف');
+    loadUsers(currentUserPage);
+  } catch (e) { toast(e.message, true); }
+}
+
+// --- SCHEDULER ---
+async function loadScheduler() {
+  try {
+    const d = await api('/api/scheduler');
+    document.getElementById('hijriOffsetSelect').value = String(d.hijriOffset ?? 0);
+    document.getElementById('schedBody').innerHTML = d.schedules.map(s => `
+      <tr>
+        <td><b>${esc(s.label)}</b><br><small style="color:var(--muted)"><code>${s.key}</code></small></td>
+        <td>${esc(s.frequency)}</td>
+        <td><input id="stime_${s.key}" class="input" style="width:120px;padding:6px 8px;direction:ltr;" value="${esc(s.time)}" /></td>
+        <td><span class="badge ${s.enabled ? 'badge-ok' : 'badge-off'}">${s.enabled ? 'مفعّل' : 'موقوف'}</span></td>
+        <td class="row">
+          <button class="btn btn-primary btn-sm" onclick="saveSched('${s.key}', ${s.enabled})">💾 حفظ الوقت</button>
+          <button class="btn btn-warn btn-sm" onclick="saveSched('${s.key}', ${!s.enabled})">${s.enabled ? '⏸️ إيقاف' : '▶️ تفعيل'}</button>
+          <button class="btn btn-ghost btn-sm" onclick="testSched('${s.key}')">🧪 تجربة</button>
+        </td>
+      </tr>
+    `).join('');
+  } catch (e) { toast(e.message, true); }
+}
+
+async function saveHijriOffset() {
+  const val = Number(document.getElementById('hijriOffsetSelect').value);
+  try {
+    await api('/api/scheduler/update', { method: 'POST', body: JSON.stringify({ hijriOffset: val }) });
+    toast('✅ تم تحديث إزاحة الهلال الهجري');
+  } catch (e) { toast(e.message, true); }
+}
+
+async function saveSched(key, enabled) {
+  const time = document.getElementById('stime_' + key)?.value?.trim();
+  try {
+    await api('/api/scheduler/update', { method: 'POST', body: JSON.stringify({ key, enabled, time }) });
+    toast('✅ تم حفظ إعدادات الموعد');
+    loadScheduler();
+  } catch (e) { toast(e.message, true); }
+}
+
+async function testSched(key) {
+  try {
+    const r = await api('/api/scheduler/test', { method: 'POST', body: JSON.stringify({ key }) });
+    toast('🧪 ' + r.message);
+  } catch (e) { toast(e.message, true); }
+}
+
+// --- CONTENT CMS ---
+let cmsInitialized = false;
+async function initCms() {
+  if (!cmsInitialized) {
+    const d = await api('/api/content');
+    document.getElementById('cmsDataset').innerHTML = d.datasets
+      .map(ds => `<option value="${ds.key}">${esc(ds.label)} (${ds.count})</option>`).join('');
+    cmsInitialized = true;
+  }
+  loadCms(currentCmsPage);
+}
+
+async function loadCms(page = 1) {
+  currentCmsPage = Math.max(1, page);
+  const ds = document.getElementById('cmsDataset').value;
+  const q = encodeURIComponent(document.getElementById('cmsSearch').value.trim());
+  try {
+    const d = await api(`/api/content/${ds}?page=${currentCmsPage}&q=${q}`);
+    cmsMode = d.mode;
+    document.getElementById('cmsMeta').textContent = `الإجمالي: ${d.total} • صفحة ${d.page}/${d.totalPages}`;
+    document.getElementById('cmsBody').innerHTML = d.items.map(it => {
+      const summary = d.mode === 'strings'
+        ? esc(it.value)
+        : `<b>${esc(it.title || it.word || it.task || '')}</b><br><small style="color:var(--muted)">${esc((it.body || it.text || it.meaning || it.ruling || it.why || '').slice(0, 140))}</small>`;
+      return `<tr><td><code>${it.id}</code></td><td>${summary}</td><td><button class="btn btn-danger btn-sm" onclick="deleteCmsItem(${it.id})">🗑️</button></td></tr>`;
+    }).join('');
+  } catch (e) { toast(e.message, true); }
+}
+
+function openAddCmsModal() {
+  const box = document.getElementById('cmsAddBox');
+  box.classList.remove('hidden');
+  const ds = document.getElementById('cmsDataset').value;
+  const hint = document.getElementById('cmsAddHint');
+  const area = document.getElementById('cmsNewJson');
+  if (cmsMode === 'strings') {
+    hint.textContent = 'أدخل رابط الصورة المباشر فقط:';
+    area.value = 'https://example.com/image.jpg';
+  } else if (ds === 'daily_missions') {
+    hint.textContent = 'أدخل كائن JSON للمهمة:';
+    area.value = JSON.stringify({ cat: 'عبادة', task: 'عنوان المهمة', why: 'الدليل والفضل' }, null, 2);
+  } else {
+    hint.textContent = 'أدخل كائن JSON للعنصر الجديد (سيتم توليد id تلقائياً):';
+    area.value = JSON.stringify({ title: 'العنوان', category: 'التصنيف', source: 'المصدر', body: 'النص', lesson: 'العبرة' }, null, 2);
+  }
+}
+
+async function submitCmsAdd() {
+  const ds = document.getElementById('cmsDataset').value;
+  const raw = document.getElementById('cmsNewJson').value.trim();
+  try {
+    const payload = cmsMode === 'strings' ? { value: raw } : { item: JSON.parse(raw) };
+    const r = await api(`/api/content/${ds}/add`, { method: 'POST', body: JSON.stringify(payload) });
+    toast('✅ ' + r.message);
+    document.getElementById('cmsAddBox').classList.add('hidden');
+    loadCms(1);
+  } catch (e) { toast(e.message, true); }
+}
+
+async function deleteCmsItem(id) {
+  const ds = document.getElementById('cmsDataset').value;
+  if (!confirm(`حذف العنصر رقم ${id}؟`)) return;
+  try {
+    await api(`/api/content/${ds}/${id}`, { method: 'DELETE' });
+    toast('🗑️ تم الحذف بنجاح');
+    loadCms(currentCmsPage);
+  } catch (e) { toast(e.message, true); }
+}
+
+// --- LOGS ---
+async function loadLogs() {
+  try {
+    const d = await api('/api/logs');
+    document.getElementById('logsBox').innerHTML = d.logs.map(l =>
+      `<div class="log-line log-${l.level}">[${l.time.slice(11,19)}] [${l.level.toUpperCase()}] ${esc(l.message)}</div>`
+    ).join('') || '<div class="log-line">No logs captured yet.</div>';
+  } catch (e) { toast(e.message, true); }
+}
+
+init();
+</script>
+</body>
+</html>

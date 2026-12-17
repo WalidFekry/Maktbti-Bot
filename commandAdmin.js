@@ -1,7 +1,8 @@
 // commandAdmin.js
 import error_handling from "./module/error_handling.js";
 import get_database_telegram from "./module/get_database_telegram.js";
-import { sleep, createBroadcastQueue, isDeadChatError } from "./module/broadcastUtils.js";
+import { sleep, isDeadChatError } from "./module/broadcastUtils.js";
+import { sharedBroadcastQueue } from "./module/broadcastEngine.js";
 import { isBotOwner as checkBotOwner, DEFAULT_ADMIN_ID } from "./module/auth.js";
 import { removeDeadChat } from "./module/database_telegram.js";
 import { getGlobalHijriOffset, setGlobalHijriOffset } from "./module/schedulerState.js";
@@ -128,8 +129,8 @@ async function broadcastOptimized(client, users, sendFn, label = "manual") {
   }
 }
 
-// ✅ Queue
-const safeBroadcast = createBroadcastQueue();
+// ✅ Queue (موحّد مع الداشبورد والنشر التلقائي)
+const safeBroadcast = sharedBroadcastQueue;
 
 // ✅ استخراج الميديا
 function extractMedia(ctx, type) {

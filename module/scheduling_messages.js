@@ -6,11 +6,12 @@ import tafseerMouaser from "./tafseerMouaser/index.js";
 import Hijri from "./Hijri/index.js";
 import error_handling from "./error_handling.js";
 import axios from "axios";
-import { sleep, createBroadcastQueue, isDeadChatError } from "./broadcastUtils.js";
+import { sleep, isDeadChatError } from "./broadcastUtils.js";
+import { sharedBroadcastQueue, appendBroadcastHistory } from "./broadcastEngine.js";
 import { isSubscribed, shouldDeliverNotification } from "../button/notification_settings.js";
 import { removeDeadChat } from "./database_telegram.js";
 import escapeHtml from "./escapeHtml.js";
-import { nextRotatedIndex, claimSeasonKey } from "./schedulerState.js";
+import { nextRotatedIndex, claimSeasonKey, getEffectiveSchedules } from "./schedulerState.js";
 import { getTodaySeasonalCampaign } from "./seasonalCampaigns.js";
 import { hadiths as allHadiths } from "./hadithStore.js";
 import { getTomorrowFastingReminder, getHijriParts } from "./smartCalendar.js";
@@ -359,6 +360,21 @@ async function broadcastOptimized(client, users, fn, label = "event") {
   console.log(`🕒 Duration: ${durationText} (${avgRate} msg/s)`);
   console.log("═════════════════════════════════════════\n");
 
+  appendBroadcastHistory({
+    id: `sched_${Date.now().toString(36)}`,
+    label,
+    type: "scheduled",
+    total: users.length,
+    sent: success,
+    skipped,
+    failed,
+    status: "done",
+    startedAt: startTime.toISOString(),
+    finishedAt: endTime.toISOString(),
+    durationSec: totalSeconds,
+    preview: `بث مجدول (${label})`,
+  });
+
   try {
     await client.telegram.sendMessage(ADMIN_ID, summary, {
       parse_mode: "HTML",
@@ -368,56 +384,12 @@ async function broadcastOptimized(client, users, fn, label = "event") {
   }
 }
 
-// 🧠 نظام انتظار للإرسال (Queue)
-const safeBroadcast = createBroadcastQueue();
+// 🧠 نظام انتظار موحّد للإرسال (مشترك مع الداشبورد وأوامر الأدمن)
+const safeBroadcast = sharedBroadcastQueue;
 
 // ✅ الجدولة الأساسية
 export default async function scheduling_messages(client) {
   let lastMinuteKey = "";
-
-  const time_Hijri = ["12:05 AM"];
-  const time_quran = ["3:00 AM"];
-  const time_adhkar_morning = ["6:30 AM"];
-  const time_video = ["8:00 AM"];
-  const time_friday = ["9:00 AM"];
-  const time_zakat_check = ["9:30 AM"];
-  const time_seasonal = ["10:00 AM"];
-  const time_hadith = ["10:30 AM"];
-  const time_daily_series = ["11:30 AM"];
-  const time_photo = ["12:05 PM"];
-  const time_daily_quiz = ["2:00 PM"];
-  const time_tafseer = ["3:00 PM"];
-  const time_friday_maghrib = ["4:30 PM"];
-  const time_adhkar_evening = ["5:00 PM"];
-  const time_story = ["6:30 PM"];
-  const time_khatma = ["7:00 PM"];
-  const time_thursday_night = ["7:30 PM"];
-  const time_quote = ["8:00 PM"];
-  const time_fasting_eve = ["8:30 PM"];
-  const time_weekly_digest = ["8:45 PM"];
-
-  const allFixedTimes = new Set([
-    ...time_Hijri,
-    ...time_quran,
-    ...time_adhkar_morning,
-    ...time_video,
-    ...time_friday,
-    ...time_zakat_check,
-    ...time_seasonal,
-    ...time_hadith,
-    ...time_daily_series,
-    ...time_photo,
-    ...time_daily_quiz,
-    ...time_tafseer,
-    ...time_friday_maghrib,
-    ...time_adhkar_evening,
-    ...time_story,
-    ...time_khatma,
-    ...time_thursday_night,
-    ...time_quote,
-    ...time_fasting_eve,
-    ...time_weekly_digest,
-  ]);
 
   // فحص كل 20 ثانية مع منع التكرار داخل نفس الدقيقة لضمان عدم تفويت أي دقيقة بسبب تأخير المؤقت
   return setInterval(async () => {
@@ -429,7 +401,34 @@ export default async function scheduling_messages(client) {
 
       const time = moment().locale("en-EN").format("LT");
       const nowDate = new Date();
-      const hasFixedEvent = allFixedTimes.has(time);
+
+      // قراءة الإعدادات الفعّالة للمواعيد (تدعم التعديل والتعطيل الفوري من الداشبورد)
+      const activeSchedules = getEffectiveSchedules();
+      const timeMap = Object.fromEntries(
+        activeSchedules.map((s) => [s.key, s.enabled ? [s.time] : []])
+      );
+      const time_Hijri = timeMap.time_Hijri;
+      const time_quran = timeMap.time_quran;
+      const time_adhkar_morning = timeMap.time_adhkar_morning;
+      const time_video = timeMap.time_video;
+      const time_friday = timeMap.time_friday;
+      const time_zakat_check = timeMap.time_zakat_check;
+      const time_seasonal = timeMap.time_seasonal;
+      const time_hadith = timeMap.time_hadith;
+      const time_daily_series = timeMap.time_daily_series;
+      const time_photo = timeMap.time_photo;
+      const time_daily_quiz = timeMap.time_daily_quiz;
+      const time_tafseer = timeMap.time_tafseer;
+      const time_friday_maghrib = timeMap.time_friday_maghrib;
+      const time_adhkar_evening = timeMap.time_adhkar_evening;
+      const time_story = timeMap.time_story;
+      const time_khatma = timeMap.time_khatma;
+      const time_thursday_night = timeMap.time_thursday_night;
+      const time_quote = timeMap.time_quote;
+      const time_fasting_eve = timeMap.time_fasting_eve;
+      const time_weekly_digest = timeMap.time_weekly_digest;
+
+      const hasFixedEvent = activeSchedules.some((s) => s.enabled && s.time === time);
 
       // قراءة كاملة وطازجة فقط عند وجود حدث مجدول؛ غير ذلك استخدام كاش لمدة 10 دقائق للتحقق من تذكيرات المدن
       const GetAllUsers = await get_database_telegram("all", {

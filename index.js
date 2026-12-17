@@ -13,6 +13,10 @@ import scheduling_messages from './module/scheduling_messages.js';
 import commandAdmin from './commandAdmin.js';
 import inlineQueryHandler from './module/inlineQuery.js';
 import { closeBrowserPool } from './module/browserPool.js';
+import { installLogBuffer } from './module/logBuffer.js';
+import startDashboard from './dashboard/server.js';
+
+installLogBuffer();
 
 const __dirname = path.resolve();
 
@@ -49,6 +53,10 @@ async function teleAltaqwaa() {
 
     const schedulerInterval = await scheduling_messages(client);
 
+    // لوحة التحكم الويب (bot.walid-fekry.com)
+
+    const dashboardServer = config?.dashboardEnabled === false ? null : startDashboard(client, config);
+
     // ابدأ التطبيق
 
     client.launch().catch(async (error) => {
@@ -63,6 +71,7 @@ async function teleAltaqwaa() {
 
     const shutdown = async (signal) => {
         if (schedulerInterval) clearInterval(schedulerInterval);
+        if (dashboardServer) dashboardServer.close();
         await closeBrowserPool();
         client.stop(signal);
     };
