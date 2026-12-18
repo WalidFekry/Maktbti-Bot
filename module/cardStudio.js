@@ -225,13 +225,40 @@ export async function generateWrappedCard({ userName, periodLabel, stats = {} })
     const safeUser = escapeHtml(userName || 'مستخدم مكتبتي');
     const safePeriod = escapeHtml(periodLabel || 'حصادك الإيماني');
 
+    const svg = (inner) =>
+        `<svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="#f0d78c" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${inner}</svg>`;
+
     const tiles = [
-        { icon: '📿', label: 'التسبيح والاستغفار', val: Number(stats.tasbeehTotal || 0).toLocaleString('en-US') },
-        { icon: '🌙', label: 'أيام الصيام التطوعي', val: `${Number(stats.fastingCount || 0)} يوم` },
-        { icon: '🧠', label: 'مقاطع الحفظ المنجزة', val: Number(stats.memorizedCount || 0).toLocaleString('en-US') },
-        { icon: '📖', label: 'تقدّم الختمة', val: `${Number(stats.khatmaStep || 0)} / 30` },
-        { icon: '✅', label: 'أيام العبادة المكتملة', val: `${Number(stats.fullWorshipDays || 0)} يوم` },
-        { icon: '🏆', label: 'نقاط المسابقات', val: Number(stats.quizScore || 0).toLocaleString('en-US') },
+        {
+            icon: svg('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'),
+            label: 'التسبيح والاستغفار',
+            val: `<bdi>${Number(stats.tasbeehTotal || 0).toLocaleString('en-US')}</bdi>`,
+        },
+        {
+            icon: svg('<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>'),
+            label: 'أيام الصيام التطوعي',
+            val: `<bdi>${Number(stats.fastingCount || 0)}</bdi> يوم`,
+        },
+        {
+            icon: svg('<path d="M12 2a7 7 0 0 0-7 7c0 3 2 5 3 7h8c1-2 3-4 3-7a7 7 0 0 0-7-7z"/><path d="M9 21h6"/><path d="M10 17h4"/>'),
+            label: 'مقاطع الحفظ المنجزة',
+            val: `<bdi>${Number(stats.memorizedCount || 0).toLocaleString('en-US')}</bdi>`,
+        },
+        {
+            icon: svg('<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>'),
+            label: 'تقدّم الختمة',
+            val: `<bdi>${Number(stats.khatmaStep || 0)} / 30</bdi>`,
+        },
+        {
+            icon: svg('<path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/>'),
+            label: 'أيام العبادة المكتملة',
+            val: `<bdi>${Number(stats.fullWorshipDays || 0)}</bdi> يوم`,
+        },
+        {
+            icon: svg('<path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/>'),
+            label: 'نقاط المسابقات',
+            val: `<bdi>${Number(stats.quizScore || 0).toLocaleString('en-US')}</bdi>`,
+        },
     ];
 
     const tilesHtml = tiles
@@ -239,7 +266,7 @@ export async function generateWrappedCard({ userName, periodLabel, stats = {} })
             (t) => `
       <div class="stat-tile">
         <div class="stat-icon">${t.icon}</div>
-        <div class="stat-val">${escapeHtml(String(t.val))}</div>
+        <div class="stat-val">${t.val}</div>
         <div class="stat-label">${escapeHtml(t.label)}</div>
       </div>`
         )
@@ -321,12 +348,22 @@ body {
   align-items: center;
   gap: 8px;
 }
-.stat-icon { font-size: 36px; }
+.stat-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 58px;
+  height: 58px;
+  border-radius: 16px;
+  background: rgba(212, 175, 55, 0.12);
+  border: 1px solid rgba(212, 175, 55, 0.3);
+  margin-bottom: 4px;
+}
 .stat-val {
-  font-size: 42px;
+  font-size: 40px;
   font-weight: 700;
   color: #f0d78c;
-  direction: ltr;
+  direction: rtl;
 }
 .stat-label {
   font-size: 23px;

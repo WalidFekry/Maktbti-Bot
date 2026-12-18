@@ -294,8 +294,9 @@ export default async function worshipChecklistButton(client, Markup) {
         await saveChatFromCtx(ctx, client);
 
         const record = readChatRecord(ctx?.chat?.id) || {};
-        const hijri = getHijriParts(new Date(), record?.hijriOffset || 0);
-        const periodLabel = `حصاد شهر ${hijri.monthName} ${hijri.year} هـ`;
+        const hijri = getHijriParts(record?.hijriOffset ?? null);
+        const monthYearAr = hijri.m.clone().locale('ar-SA').format('iMMMM iYYYY');
+        const periodLabel = `حصاد شهر ${monthYearAr} هـ`;
         const userName = getDisplayName(ctx);
 
         const res = await generateWrappedCard({
